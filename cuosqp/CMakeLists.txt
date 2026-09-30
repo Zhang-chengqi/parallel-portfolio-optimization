@@ -48,6 +48,39 @@ endif()
 # ── osqp_config.h generation ──
 configure_file(configure/osqp_configure.h.in osqp_configure.h)
 
+# Vendored QDLDL headers are configuration outputs.  The top-level build
+# compiles QDLDL sources directly, so generate them here instead of relying on
+# a previous standalone QDLDL configure step.
+if(DFLOAT)
+    set(QDLDL_FLOAT_TYPE "float")
+else()
+    set(QDLDL_FLOAT_TYPE "double")
+endif()
+if(DLONG)
+    set(QDLDL_INT_TYPE "long long")
+    set(QDLDL_INT_TYPE_MAX "LLONG_MAX")
+else()
+    set(QDLDL_INT_TYPE "int")
+    set(QDLDL_INT_TYPE_MAX "INT_MAX")
+endif()
+set(QDLDL_BOOL_TYPE "unsigned char")
+set(QDLDL_VERSION_MAJOR "0")
+set(QDLDL_VERSION_MINOR "1")
+set(QDLDL_VERSION_PATCH "6")
+
+configure_file(
+    osqp/solver/qdldl/qdldl_sources/configure/qdldl_types.h.in
+    ${CMAKE_BINARY_DIR}/qdldl_types.h
+    @ONLY
+    NEWLINE_STYLE LF
+)
+configure_file(
+    osqp/solver/qdldl/qdldl_sources/configure/qdldl_version.h.in
+    ${CMAKE_BINARY_DIR}/qdldl_version.h
+    @ONLY
+    NEWLINE_STYLE LF
+)
+
 # ═══════════════════════════════════════════════════════════
 #  OSQP Core (static library, always built)
 # ═══════════════════════════════════════════════════════════
