@@ -1,0 +1,40 @@
+# cuOSQP Notice
+
+本项目基于 OSQP（Operator Splitting Quadratic Program）求解器框架构建。
+OSQP 版权归属：Bartolomeo Stellato, Goran Banjac, Paul Goulart, Stephen Boyd。
+
+## 继承部分（来自 OSQP / osqp-cuda）
+
+`osqp/` 目录中的代码基于 OSQP（Apache 2.0 许可证）修改而来：
+
+- `osqp/src/osqp_api.c`   — ADMM 主循环（未修改）
+- `osqp/src/auxil.c` 等   — OSQP 辅助函数（未修改）
+- `osqp/include/*.h`       — OSQP 公共 API（修改：osqp_api_constants.h 中 SIGMA 调整）
+- `osqp/algebra/default/`  — CPU 代数后端（未修改）
+- `osqp/solver/qdldl/`     — QDLDL LDL^T 求解器（未修改）
+
+## 修改部分
+
+- `osqp/src/lin_sys.c`     — 重写：移除 Pardiso/lib_handler，直接桥接 GPU PCG
+
+## 原创部分
+
+`gpu/` 目录下的全部代码为本项目从零编写：
+
+- `gpu/solver/pcg_solver.cu`   — 预条件共轭梯度求解器
+- `gpu/solver/pcg_interface.cu` — OSQP lin_sys 桥接层
+- `gpu/cuda_algebra/csr.cu`     — CSR 稀疏矩阵操作
+- `gpu/cuda_algebra/vector.cu`  — GPU 向量运算
+- `gpu/cublas_wrappers.h`      — cuBLAS 类型泛型封装
+- `gpu/cuda_utils.cu`          — CUDA 上下文与错误检查
+- `gpu/memory.cu`              — GPU 内存分配
+- `benchmarks/`                — 基准测试与 CLI 工具
+
+## 关键技术改进（相对 osqp-cuda）
+
+- cuSPARSE generic API (`cusparseSpMV`) 替代遗留 v2 API
+- 统一内存支持 (`cudaMallocManaged`)
+- 扁平化结构体设计（替代函数指针跳跃）
+- 手写归约 kernel 替代 Thrust 依赖
+- 自适应 PCG 容差策略
+- 支持 RTX 4060 (sm_89)

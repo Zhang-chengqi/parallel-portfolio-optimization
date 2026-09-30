@@ -1,0 +1,64 @@
+#ifndef OSQP_CONFIGURE_H
+# define OSQP_CONFIGURE_H
+
+# ifdef __cplusplus
+extern "C" {
+# endif /* ifdef __cplusplus */
+
+/* DEBUG */
+#cmakedefine DEBUG
+
+/* Operating system */
+#cmakedefine IS_LINUX
+#cmakedefine IS_MAC
+#cmakedefine IS_WINDOWS
+
+/* EMBEDDED */
+#cmakedefine EMBEDDED (@EMBEDDED@)
+
+/* CUDA_SUPPORT */
+#ifndef CUDA_SUPPORT
+#cmakedefine CUDA_SUPPORT
+#endif
+
+/* PRINTING */
+#ifndef PRINTING
+#cmakedefine PRINTING
+#endif
+
+/* PROFILING */
+#ifndef PROFILING
+#cmakedefine PROFILING
+#endif
+
+/* CTRLC */
+#ifndef CTRLC
+#cmakedefine CTRLC
+#endif
+
+/* DFLOAT */
+#ifndef DFLOAT
+#cmakedefine DFLOAT
+#endif
+
+/* DLONG */
+#ifndef DLONG
+#cmakedefine DLONG
+#endif
+
+/* ENABLE_MKL_PARDISO */
+#cmakedefine ENABLE_MKL_PARDISO
+
+/* MEMORY MANAGEMENT */
+#cmakedefine OSQP_CUSTOM_MEMORY
+#ifdef OSQP_CUSTOM_MEMORY
+#include "@OSQP_CUSTOM_MEMORY@"
+#endif
+
+
+
+# ifdef __cplusplus
+}
+# endif /* ifdef __cplusplus */
+
+#endif /* ifndef OSQP_CONFIGURE_H */

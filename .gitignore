@@ -1,0 +1,59 @@
+# ---- 编译产物（CMake / MSVC / CUDA，build、build_double 等整个忽略）----
+build*/
+*.obj
+*.o
+*.lib
+*.exp
+*.pdb
+*.exe
+*.dll
+*.so
+*.dylib
+*.tlog
+*.recipe
+*.lastbuildstate
+*.vcxproj.user
+*.sln
+
+# ---- Python ----
+__pycache__/
+*.pyc
+*.pyo
+*.ptf
+.pytest_cache/
+*.egg-info/
+temp/
+temp_file/
+
+# ---- LaTeX 中间产物 ----
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+*.pdf
+
+# ---- 本机工具 / 系统杂项 ----
+.codex/
+.DS_Store
+REPORT_PLAN.md
+
+# ---- 实验结果与生成物：只保留源码，不上传运行产物 ----
+results/
+portfolio/results/
+cuosqp/results/
+*.bin
+*.sol
+*.npy
+*.npz
+*.pt
+*.pth
+*.onnx
+
+# ---- report：只保留入口说明和画图脚本，不上传正文、图表与导出物 ----
+report/*
+!report/README.md
+!report/scripts/
+report/figures/

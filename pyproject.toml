@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "parallel-portfolio-optimization"
+version = "0.1.0"
+description = "GPU QP solver benchmarks for multi-period portfolio optimization"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24,<2",
+    "scipy>=1.10",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+data = ["pandas>=2.0,<3"]
+mosek = ["mosek>=11"]
+baselines = ["torch>=2.2,<3"]
+dev = ["pytest>=7", "pyflakes>=3"]
+all = [
+    "pandas>=2.0,<3",
+    "mosek>=11",
+    "torch>=2.2,<3",
+    "pytest>=7",
+    "pyflakes>=3",
+]
+
+[project.scripts]
+dyan-run = "scripts.run_all:main"
+dyan-verify = "scripts.verify_run:main"
+
+[tool.setuptools.packages.find]
+include = ["portfolio*", "experiments*", "scripts*"]
+
+[tool.setuptools.package-data]
+portfolio = ["data/*.csv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

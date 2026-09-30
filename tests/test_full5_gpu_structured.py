@@ -1,0 +1,85 @@
+import unittest
+from unittest.mock import patch
+
+from portfolio.benchmarks.full5_gpu_structured import (
+    classify_accuracy_status,
+    solver_environment,
+)
+
+
+class Full5GpuStructuredTests(unittest.TestCase):
+    def test_completed_requires_feasibility_and_gap_tolerance(self):
+        run_status, solver_status = classify_accuracy_status(
+            "completed",
+            "converged",
+            violation=2e-3,
+            gap=2e-3,
+            feas_tol=1e-5,
+            gap_tol=1e-4,
+        )
+        self.assertEqual(run_status, "partial_accuracy")
+        self.assertEqual(solver_status, "converged_accuracy_failed")
+
+    def test_completed_accepts_accurate_solution(self):
+        run_status, solver_status = classify_accuracy_status(
+            "completed",
+            "converged",
+            violation=5e-6,
+            gap=5e-6,
+            feas_tol=1e-5,
+            gap_tol=1e-4,
+        )
+        self.assertEqual(run_status, "completed")
+        self.assertEqual(solver_status, "converged")
+
+    def test_solver_environment_explicitly_controls_flags(self):
+        with patch.dict(
+            "os.environ",
+            {
+                "PATH": "keep",
+                "FULL5_PERSISTENT": "stale",
+                "FULL5_PROFILE": "stale",
+                "FULL5_ACTIVE_DIAG": "stale",
+                "FULL5_SKIP_DOWNSIDE": "stale",
+                "FULL5_GRAPH": "stale",
+                "FULL5_SCREEN_TOL": "stale",
+            },
+            clear=False,
+        ):
+            environment = solver_environment(
+                persistent=True,
+                profile=True,
+                active_diag=True,
+                screen=True,
+                screen_tol=1e-6,
+            )
+            self.assertEqual(environment["PATH"], "keep")
+            self.assertEqual(environment["FULL5_PERSISTENT"], "1")
+            self.assertEqual(environment["FULL5_PROFILE"], "1")
+            self.assertEqual(environment["FULL5_ACTIVE_DIAG"], "1")
+            self.assertEqual(environment["FULL5_SCREEN"], "1")
+            self.assertEqual(environment["FULL5_SCREEN_TOL"], "1e-06")
+            self.assertNotIn("FULL5_SKIP_DOWNSIDE", environment)
+            self.assertNotIn("FULL5_GRAPH", environment)
+        with patch.dict(
+            "os.environ",
+            {
+                "PATH": "keep",
+                "FULL5_PERSISTENT": "stale",
+                "FULL5_PROFILE": "stale",
+                "FULL5_ACTIVE_DIAG": "stale",
+            },
+            clear=False,
+        ):
+            environment = solver_environment(
+                persistent=False,
+                profile=False,
+            )
+            self.assertEqual(environment["PATH"], "keep")
+            self.assertNotIn("FULL5_PERSISTENT", environment)
+            self.assertNotIn("FULL5_PROFILE", environment)
+            self.assertNotIn("FULL5_ACTIVE_DIAG", environment)
+
+
+if __name__ == "__main__":
+    unittest.main()

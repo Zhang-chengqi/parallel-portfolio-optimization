@@ -1,0 +1,21 @@
+parallel-portfolio-optimization
+Copyright 2026 Chengqi Zhang (https://github.com/Zhang-chengqi)
+
+This project includes software developed by the OSQP project
+(https://osqp.org/), licensed under the Apache License 2.0:
+
+- cuosqp/osqp/ is derived from OSQP (https://github.com/osqp/osqp),
+  Copyright Bartolomeo Stellato, Goran Banjac, Paul Goulart, Stephen Boyd.
+  Most files are unmodified; the modifications (rewritten lin_sys
+  linear-system interface, tuned solver constants) are documented in
+  cuosqp/NOTICE.
+
+- cuosqp/osqp/solver/qdldl/ bundles QDLDL (https://github.com/osqp/qdldl),
+  Apache License 2.0; see the LICENSE files in that directory.
+
+The following parts are original works of this project: the GPU acceleration
+core and CUDA algebra backend (cuosqp/gpu/), the benchmarks, and the entire
+portfolio/ module. The solver is an independent reimplementation following
+"GPU-accelerated ADMM for Large-scale Quadratic Programming" (Schubiger,
+Banjac & Lygeros, JPDC 2020), with improvements over the reference
+implementation at osqp/cuosqp as listed in cuosqp/NOTICE.
