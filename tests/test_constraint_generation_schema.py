@@ -11,7 +11,7 @@ from portfolio.benchmarks.full5_constraint_generation import (
     _profile_group_attribution,
     _solver_command,
     _write_round_csv,
-    downside_slacks,
+    downside_slacks_in_row_order,
 )
 from portfolio.benchmarks.full5_gpu_structured import export_problem
 from portfolio.solvers.full5_problem import build_full5
@@ -56,8 +56,8 @@ class ConstraintGenerationSchemaTests(unittest.TestCase):
             )
         )
 
-    def test_downside_slacks_is_imported_for_summary_path(self):
-        self.assertTrue(callable(downside_slacks))
+    def test_row_order_slacks_helper_is_imported_for_summary_path(self):
+        self.assertTrue(callable(downside_slacks_in_row_order))
 
     def test_profile_attribution_uses_row_metadata(self):
         attribution = _profile_group_attribution(

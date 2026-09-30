@@ -26,7 +26,7 @@ from portfolio.benchmarks.full5_reference import (  # noqa: E402
 )
 from portfolio.solvers.full5_problem import (  # noqa: E402
     build_full5,
-    downside_slacks,
+    downside_slacks_in_row_order,
     original_objective,
 )
 
@@ -166,9 +166,9 @@ def main() -> int:
                                 }
                                 row_count = n_assets * periods
                                 if full["x"] is not None:
-                                    full_slack = downside_slacks(
+                                    full_slack = downside_slacks_in_row_order(
                                         prob, full["x"]
-                                    ).reshape(-1)
+                                    )
                                     row["full_active_1e-5"] = _count(
                                         full_slack,
                                         lambda values: (
@@ -182,9 +182,9 @@ def main() -> int:
                                         original_objective(prob, full["x"])
                                     )
                                 if relaxed["x"] is not None:
-                                    relaxed_slack = downside_slacks(
+                                    relaxed_slack = downside_slacks_in_row_order(
                                         prob, relaxed["x"]
-                                    ).reshape(-1)
+                                    )
                                     cut_rows = _count(
                                         relaxed_slack,
                                         lambda values: (

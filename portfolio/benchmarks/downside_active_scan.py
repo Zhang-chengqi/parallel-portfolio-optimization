@@ -10,7 +10,10 @@ from pathlib import Path
 import numpy as np
 
 from portfolio.benchmarks.full5_reference import mosek_solve
-from portfolio.solvers.full5_problem import build_full5, downside_slacks
+from portfolio.solvers.full5_problem import (
+    build_full5,
+    downside_slacks_in_row_order,
+)
 
 
 def count_at_most(values: np.ndarray, threshold: float) -> int:
@@ -79,7 +82,7 @@ def main() -> None:
                         f"{reference.get('status')}"
                     )
 
-                slack = downside_slacks(prob, reference["x"]).reshape(-1)
+                slack = downside_slacks_in_row_order(prob, reference["x"])
                 off_w = prob["layout"]["w"]
                 weights = np.asarray(reference["x"], dtype=float)
                 weights = weights[off_w:off_w + n]

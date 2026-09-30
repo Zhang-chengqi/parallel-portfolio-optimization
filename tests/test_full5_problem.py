@@ -14,6 +14,7 @@ from portfolio.solvers.full5_problem import (
     build_full5,
     downside_matrix,
     downside_slacks,
+    downside_slacks_in_row_order,
     original_objective,
 )
 
@@ -448,6 +449,20 @@ class Full5ProblemTests(unittest.TestCase):
         stress_slack = downside_slacks(stress, stress["x0"])
         np.testing.assert_allclose(
             stress_slack, stress["downside_budget"]
+        )
+
+    def test_downside_slack_row_order_matches_period_major_rows(self):
+        prob = build_full5(4, N=3, seed=19)
+        x = prob["x0"].copy()
+        x[prob["layout"]["w"]] = 0.08
+        expected = np.asarray(
+            downside_matrix(prob) @ x,
+            dtype=float,
+        ).ravel()
+        observed = downside_slacks_in_row_order(prob, x)
+        np.testing.assert_allclose(
+            observed,
+            prob["downside_budget"].T.reshape(-1) - expected,
         )
 
     def test_active_g_row_filter(self):

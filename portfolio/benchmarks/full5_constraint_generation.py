@@ -55,7 +55,7 @@ from portfolio.methods.problem_binary import (  # noqa: E402
 )
 from portfolio.solvers.full5_problem import (  # noqa: E402
     build_full5,
-    downside_slacks,
+    downside_slacks_in_row_order,
     max_violation,
     original_objective,
 )
@@ -557,9 +557,9 @@ def main() -> int:
                     )
                 mosek_obj = original_objective(prob, reference["x"])
                 mosek_reference_s = float(reference.get("time_s", 0.0))
-                mosek_slack = downside_slacks(
+                mosek_slack = downside_slacks_in_row_order(
                     prob, reference["x"]
-                ).reshape(-1)
+                )
                 mosek_active = int(
                     np.count_nonzero(mosek_slack <= args.active_tol)
                 )
@@ -680,9 +680,9 @@ def main() -> int:
                 success = False
                 final["stop_reason"] = "binding_gate_failed"
             if final_z is not None:
-                final_slack = downside_slacks(
+                final_slack = downside_slacks_in_row_order(
                     prob, final_z
-                ).reshape(-1)
+                )
                 final_diagnostics = classify_downside_slack(
                     final_slack, args.active_tol
                 )

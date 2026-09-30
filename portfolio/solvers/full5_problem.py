@@ -662,3 +662,14 @@ def downside_slacks(prob, x):
     rhs = budget.T.reshape(-1)
     slack = rhs - np.asarray(downside_matrix(prob) @ x).ravel()
     return slack.reshape(periods, n).T
+
+
+def downside_slacks_in_row_order(prob, x):
+    """Return downside slacks in the same order as the sparse constraint rows.
+
+    ``downside_slacks`` exposes a user-facing ``(n_assets, periods)`` matrix.
+    Constraint rows are stored period-major, so callers that index active rows
+    must flatten back to ``(period, asset)`` order rather than using C-order
+    ``reshape(-1)`` on the user-facing matrix.
+    """
+    return downside_slacks(prob, x).reshape(-1, order="F")

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from portfolio.solvers.full5_problem import downside_slacks
+from portfolio.solvers.full5_problem import downside_slacks_in_row_order
 
 
 @dataclass(frozen=True)
@@ -51,7 +51,7 @@ def diagnose_downside_rows(
     tolerance: float,
 ) -> DownsideRowDiagnostics:
     """Compute full5 downside diagnostics from the exact sparse rows."""
-    slack = downside_slacks(prob, x).reshape(-1)
+    slack = downside_slacks_in_row_order(prob, x)
     return classify_downside_slack(slack, tolerance)
 
 
