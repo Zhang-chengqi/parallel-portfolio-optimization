@@ -72,3 +72,31 @@ def collect_build_provenance() -> dict[str, object]:
         }
     return result
 
+
+def build_binary_consistency_errors(build: object) -> list[str]:
+    """Return mismatches between recorded metadata and actual binary hashes."""
+    if not isinstance(build, dict):
+        return ["build provenance is not a mapping"]
+    metadata = build.get("metadata")
+    binaries = build.get("binaries")
+    if not isinstance(metadata, dict) or not isinstance(binaries, dict):
+        return []
+    metadata_binaries = metadata.get("binaries")
+    if not isinstance(metadata_binaries, dict):
+        return ["build metadata has no binary hash records"]
+
+    errors: list[str] = []
+    for label, _binary_name, _variant in PROVENANCE_BINARIES:
+        actual = binaries.get(label)
+        recorded = metadata_binaries.get(label)
+        actual_hash = actual.get("sha256") if isinstance(actual, dict) else None
+        recorded_hash = (
+            recorded.get("sha256") if isinstance(recorded, dict) else None
+        )
+        if not recorded_hash:
+            errors.append(f"build metadata binary hash is missing: {label}")
+        elif actual_hash and actual_hash != recorded_hash:
+            errors.append(
+                f"binary hash differs from build metadata: {label}"
+            )
+    return errors

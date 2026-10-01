@@ -115,6 +115,7 @@ def test_fingerprint_includes_data_and_excludes_temp():
     }
     assert "portfolio/data/ff1000_returns.csv" in relative_paths
     assert "scripts/build.py" in relative_paths
+    assert "scripts/cluster_validate.sh" in relative_paths
     assert all(not path.startswith("temp/") for path in relative_paths)
     assert all("/results/" not in f"/{path}/" for path in relative_paths)
     assert all(
@@ -224,11 +225,16 @@ def test_verify_run_formal_provenance_requirements(tmp_path):
             "git_dirty": False,
             "build": {
                 "metadata_sha256": "a" * 64,
-                "metadata": {
-                    "cuda_arch": "89",
-                    "cuda_compiler": "/usr/local/cuda/bin/nvcc",
-                    "builds": {"gpu": {}, "double": {}},
-                },
+                    "metadata": {
+                        "selected_builds": ["gpu", "double"],
+                        "cuda_arch": "89",
+                        "cuda_compiler": "/usr/local/cuda/bin/nvcc",
+                        "builds": {"gpu": {}, "double": {}},
+                        "binaries": {
+                            "full5_gpu_solver_single": {"sha256": "b" * 64},
+                            "full5_gpu_solver_double": {"sha256": "c" * 64},
+                        },
+                    },
                 "binaries": {
                     "full5_gpu_solver_single": {"sha256": "b" * 64},
                     "full5_gpu_solver_double": {"sha256": "c" * 64},

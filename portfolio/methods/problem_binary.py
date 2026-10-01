@@ -69,6 +69,32 @@ def read_problem_binary(
     header = ProblemBinaryHeader(*values)
     if header.magic != FULL5_MAGIC:
         raise ValueError(f"unexpected problem magic: 0x{header.magic:x}")
+    if (
+        header.n_variables <= 0
+        or header.n_halfspaces < 0
+        or header.p_nnz < 0
+        or header.g_nnz < 0
+        or header.max_outer <= 0
+        or header.dykstra_iter <= 0
+        or header.nonnegative_start < 0
+        or header.nonnegative_count < 0
+        or header.nonnegative_start + header.nonnegative_count
+        > header.n_variables
+        or header.n_assets <= 0
+        or header.n_assets > header.n_variables
+        or header.n_periods <= 0
+        or header.check_interval <= 0
+        or header.inner_check_interval <= 0
+        or not np.isfinite(header.tau)
+        or header.tau <= 0.0
+        or not np.isfinite(header.eps_abs)
+        or header.eps_abs < 0.0
+        or not np.isfinite(header.eps_rel)
+        or header.eps_rel < 0.0
+        or not np.isfinite(header.feas_tol)
+        or header.feas_tol < 0.0
+    ):
+        raise ValueError("problem binary header contains invalid dimensions")
 
     cursor = HEADER_SIZE
 

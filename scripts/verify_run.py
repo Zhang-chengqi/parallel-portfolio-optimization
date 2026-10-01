@@ -14,6 +14,10 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from experiments.registry import EXPERIMENTS
+from portfolio.provenance import (
+    build_binary_consistency_errors,
+    sha256_file,
+)
 from scripts.run_all import project_fingerprint
 
 
@@ -78,12 +82,25 @@ def verify_run(
             if not isinstance(metadata, dict):
                 errors.append("build metadata payload is missing")
             else:
+                selected_builds = set(metadata.get("selected_builds", []))
+                if not {"gpu", "double"}.issubset(selected_builds):
+                    errors.append(
+                        "build metadata does not include gpu and double "
+                        "variants"
+                    )
                 if not metadata.get("cuda_arch"):
                     errors.append("CUDA architecture is missing from build metadata")
                 if not metadata.get("cuda_compiler"):
                     errors.append("CUDA compiler is missing from build metadata")
                 if not metadata.get("builds"):
                     errors.append("build command records are missing")
+            metadata_path = build.get("metadata_path")
+            if metadata_path and Path(metadata_path).is_file():
+                current_metadata_sha = sha256_file(metadata_path)
+                if current_metadata_sha != build.get("metadata_sha256"):
+                    errors.append(
+                        "build metadata file changed after manifest creation"
+                    )
             binaries = build.get("binaries")
             if not isinstance(binaries, dict):
                 errors.append("solver binary hashes are missing")
@@ -95,6 +112,7 @@ def verify_run(
                     record = binaries.get(label)
                     if not isinstance(record, dict) or not record.get("sha256"):
                         errors.append(f"solver binary hash is missing: {label}")
+            errors.extend(build_binary_consistency_errors(build))
 
     if require_external_run_root and not manifest.get(
         "run_root_outside_project"

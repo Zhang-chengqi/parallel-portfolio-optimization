@@ -148,6 +148,16 @@ class Full5ProblemTests(unittest.TestCase):
             np.allclose(first["risk_matrices"], second["risk_matrices"])
         )
 
+    def test_invalid_budgets_are_rejected(self):
+        with self.assertRaises(ValueError):
+            build_full5(3, global_budget=(1.0, 0.5))
+        with self.assertRaises(ValueError):
+            build_full5(3, downside_budget=-1.0)
+        with self.assertRaises(ValueError):
+            build_full5(3, path_budget=-1.0)
+        with self.assertRaises(ValueError):
+            build_full5(3, pair_budget=-1.0)
+
     def test_original_objective_matches_exported_qp(self):
         prob = build_full5(5, N=2, seed=43)
         x = prob["x0"]

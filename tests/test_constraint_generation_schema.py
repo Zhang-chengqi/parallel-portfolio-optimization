@@ -237,6 +237,59 @@ class ConstraintGenerationSchemaTests(unittest.TestCase):
                     set(group["g_rows_original"]).issubset(base_rows)
                 )
 
+    def test_active_downside_row_mapping_is_period_major(self):
+        prob = build_full5(4, N=3, global_budget=(0.0, 0.8))
+        common = {
+            "tau": 0.2,
+            "max_outer": 8,
+            "dykstra_iter": 3,
+            "eps_abs": 1e-5,
+            "eps_rel": 1e-4,
+            "feas_tol": 1e-5,
+            "min_outer": 2,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            full_path = root / "full.meta.json"
+            export_problem(
+                prob,
+                root / "full.bin",
+                metadata_out=full_path,
+                **common,
+            )
+            full_metadata = json.loads(
+                full_path.read_text(encoding="utf-8")
+            )
+            base_rows, downside_rows = _generation_rows(full_metadata)
+            selected = [1, 4, 10]
+            active = set(base_rows) | {
+                downside_rows[index] for index in selected
+            }
+            active_path = root / "active.meta.json"
+            export_problem(
+                prob,
+                root / "active.bin",
+                active_g_rows=active,
+                metadata_out=active_path,
+                **common,
+            )
+            active_metadata = json.loads(
+                active_path.read_text(encoding="utf-8")
+            )
+
+        group = active_metadata["groups"]["downside"]
+        self.assertEqual(
+            group["g_rows_original"],
+            [downside_rows[index] for index in selected],
+        )
+        self.assertEqual(len(group["g_rows_exported"]), len(selected))
+        self.assertTrue(
+            all(
+                int(row) < int(active_metadata["n_halfspaces"])
+                for row in group["g_rows_exported"]
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

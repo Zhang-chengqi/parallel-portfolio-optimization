@@ -4,7 +4,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from portfolio.provenance import collect_build_provenance, sha256_file
+from portfolio.provenance import (
+    build_binary_consistency_errors,
+    collect_build_provenance,
+    sha256_file,
+)
 
 
 class ProvenanceTests(unittest.TestCase):
@@ -32,6 +36,28 @@ class ProvenanceTests(unittest.TestCase):
                 result = collect_build_provenance()
         self.assertEqual(result["metadata"], payload)
         self.assertEqual(len(result["metadata_sha256"]), 64)
+
+    def test_binary_hash_must_match_build_metadata(self):
+        build = {
+            "metadata": {
+                "binaries": {
+                    "full5_gpu_solver_single": {"sha256": "a"},
+                    "full5_gpu_solver_double": {"sha256": "b"},
+                }
+            },
+            "binaries": {
+                "full5_gpu_solver_single": {"sha256": "a"},
+                "full5_gpu_solver_double": {"sha256": "different"},
+            },
+        }
+        errors = build_binary_consistency_errors(build)
+        self.assertEqual(
+            errors,
+            [
+                "binary hash differs from build metadata: "
+                "full5_gpu_solver_double"
+            ],
+        )
 
 
 if __name__ == "__main__":

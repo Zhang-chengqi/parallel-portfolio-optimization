@@ -254,6 +254,10 @@ def build_full5(
     if delta is None:
         delta = max(0.10, 10.0 / n)
     delta = float(delta)
+    if not np.isfinite(delta) or delta < 0.0:
+        raise ValueError("delta must be finite and nonnegative")
+    if not np.isfinite(float(risk_gamma)) or float(risk_gamma) < 0.0:
+        raise ValueError("risk_gamma must be finite and nonnegative")
 
     w0 = np.ones(n, dtype=float) / n
     v = w0.copy()
@@ -322,6 +326,10 @@ def build_full5(
     pair_budget = _as_period_vector(
         pair_budget, N, 0.01 * Pairs * 2.0 * delta
     )
+    if not np.isfinite(path_budget).all() or np.any(path_budget < 0.0):
+        raise ValueError("path_budget must be finite and nonnegative")
+    if not np.isfinite(pair_budget).all() or np.any(pair_budget < 0.0):
+        raise ValueError("pair_budget must be finite and nonnegative")
     if downside_budget is None:
         downside_budget = np.full((n, N), 0.10, dtype=float)
     else:
@@ -333,6 +341,24 @@ def build_full5(
         elif downside_budget.shape != (n, N):
             raise ValueError(
                 "downside_budget must be scalar, length N, or shape (n_assets, N)"
+            )
+    if (
+        not np.isfinite(downside_budget).all()
+        or np.any(downside_budget < 0.0)
+    ):
+        raise ValueError(
+            "downside_budget must be finite and nonnegative"
+        )
+
+    if global_budget is not None:
+        lower, upper = (float(value) for value in global_budget)
+        if (
+            not np.isfinite(lower)
+            or not np.isfinite(upper)
+            or lower > upper
+        ):
+            raise ValueError(
+                "global_budget must be finite and ordered lower <= upper"
             )
 
     rows = []

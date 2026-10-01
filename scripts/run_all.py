@@ -880,7 +880,17 @@ def command_output(command: list[str], timeout: float = 10.0) -> str | None:
 
 def fingerprint_input_paths() -> list[Path]:
     """Return the files that define an experiment source/data snapshot."""
-    suffixes = {".py", ".c", ".cu", ".h", ".txt", ".toml", ".csv", ".ini"}
+    suffixes = {
+        ".py",
+        ".c",
+        ".cu",
+        ".h",
+        ".sh",
+        ".txt",
+        ".toml",
+        ".csv",
+        ".ini",
+    }
     included_roots = (
         "portfolio",
         "experiments",
@@ -925,6 +935,8 @@ def fingerprint_input_paths() -> list[Path]:
         # source fingerprint.  Apply the prefix only to directory components so
         # versioned helpers such as scripts/build.py remain covered.
         if any(part.startswith("build") for part in relative_parts[:-1]):
+            continue
+        if path.name in {"qdldl_types.h", "qdldl_version.h"}:
             continue
         if path.name != "CMakeLists.txt" and path.suffix not in suffixes:
             continue

@@ -69,6 +69,8 @@ def read_row_plan_binary(path: str | Path) -> dict:
         raise ValueError(f"unexpected row-plan magic: 0x{magic:x}")
     if version != ROW_PLAN_VERSION:
         raise ValueError(f"unsupported row-plan version: {version}")
+    if n_segments < 0 or max_rows_per_batch <= 0:
+        raise ValueError("row-plan binary header contains invalid dimensions")
 
     cursor = header_size
     segments = []
@@ -81,6 +83,10 @@ def read_row_plan_binary(path: str | Path) -> dict:
             data[cursor:cursor + segment_header_size],
         )
         cursor += segment_header_size
+        if count < 0 or total_nnz < 0 or batch_count < 0:
+            raise ValueError(
+                "row-plan segment contains invalid dimensions"
+            )
         byte_count = count * 4
         if cursor + 2 * byte_count > len(data):
             raise ValueError("truncated row-plan row ids")
