@@ -896,7 +896,6 @@ def fingerprint_input_paths() -> list[Path]:
         "experiments",
         "scripts",
         "cuosqp",
-        "report/scripts",
     )
     top_level_files = ("requirements.txt", "pytest.ini", "pyproject.toml")
     excluded_parts = {
