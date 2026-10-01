@@ -157,6 +157,8 @@ class Full5ProblemTests(unittest.TestCase):
             build_full5(3, path_budget=-1.0)
         with self.assertRaises(ValueError):
             build_full5(3, pair_budget=-1.0)
+        with self.assertRaises(ValueError):
+            build_full5(3, alpha=float("nan"))
 
     def test_original_objective_matches_exported_qp(self):
         prob = build_full5(5, N=2, seed=43)

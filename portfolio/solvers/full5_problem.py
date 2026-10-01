@@ -71,17 +71,21 @@ def _as_period_vector(value, N, default):
 def _as_alpha_matrix(alpha, n_assets, periods):
     arr = np.asarray(alpha, dtype=float)
     if arr.ndim == 0:
-        return np.full((n_assets, periods), float(arr), dtype=float)
-    if arr.shape == (n_assets,):
-        return np.repeat(arr.reshape(n_assets, 1), periods, axis=1)
-    if arr.shape == (periods,):
-        return np.tile(arr.reshape(1, periods), (n_assets, 1))
-    if arr.shape == (n_assets, periods):
-        return arr.copy()
-    raise ValueError(
-        "alpha must be scalar, length n_assets, length N, or shape "
-        "(n_assets, N)"
-    )
+        result = np.full((n_assets, periods), float(arr), dtype=float)
+    elif arr.shape == (n_assets,):
+        result = np.repeat(arr.reshape(n_assets, 1), periods, axis=1)
+    elif arr.shape == (periods,):
+        result = np.tile(arr.reshape(1, periods), (n_assets, 1))
+    elif arr.shape == (n_assets, periods):
+        result = arr.copy()
+    else:
+        raise ValueError(
+            "alpha must be scalar, length n_assets, length N, or shape "
+            "(n_assets, N)"
+        )
+    if not np.isfinite(result).all():
+        raise ValueError("alpha must be finite")
+    return result
 
 
 def _as_asset_matrix(value, n_assets, periods, name):
