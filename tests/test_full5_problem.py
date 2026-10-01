@@ -454,7 +454,23 @@ class Full5ProblemTests(unittest.TestCase):
     def test_downside_slack_row_order_matches_period_major_rows(self):
         prob = build_full5(4, N=3, seed=19)
         x = prob["x0"].copy()
-        x[prob["layout"]["w"]] = 0.08
+        n = prob["n_assets"]
+        periods = prob["N"]
+        pairs = prob["Pairs"]
+        layout = prob["layout"]
+        rng = np.random.RandomState(23)
+        x[layout["w"]:layout["w"] + n * periods] = (
+            rng.normal(size=n * periods) * 0.03
+        )
+        x[layout["s_minus"]:layout["s_minus"] + n * periods] = (
+            np.maximum(rng.normal(size=n * periods), 0.0) * 0.002
+        )
+        x[layout["q_plus"]:layout["q_plus"] + pairs * periods] = (
+            np.maximum(rng.normal(size=pairs * periods), 0.0) * 0.002
+        )
+        x[layout["q_minus"]:layout["q_minus"] + pairs * periods] = (
+            np.maximum(rng.normal(size=pairs * periods), 0.0) * 0.002
+        )
         expected = np.asarray(
             downside_matrix(prob) @ x,
             dtype=float,
