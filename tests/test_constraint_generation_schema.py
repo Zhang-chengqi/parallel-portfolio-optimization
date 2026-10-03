@@ -12,12 +12,19 @@ from portfolio.benchmarks.full5_constraint_generation import (
     _solver_command,
     _write_round_csv,
     downside_slacks_in_row_order,
+    finalize_generation_success,
 )
 from portfolio.benchmarks.full5_gpu_structured import export_problem
 from portfolio.solvers.full5_problem import build_full5
 
 
 class ConstraintGenerationSchemaTests(unittest.TestCase):
+    def test_final_success_flag_is_written_back_after_gate_failure(self):
+        summary = {"success": True, "accuracy_gate_ok": False}
+        success = finalize_generation_success(summary, False)
+        self.assertFalse(success)
+        self.assertFalse(summary["success"])
+
     def test_accuracy_gate_rejects_gap_feasibility_and_violation_failures(self):
         self.assertTrue(
             accuracy_gate_ok(

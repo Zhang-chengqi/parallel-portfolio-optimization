@@ -94,6 +94,8 @@ def _candidate_command(
         str(args.eps_rel),
         "--feas-tol",
         str(args.feas_tol),
+        "--gate-feas-tol",
+        str(args.gate_feas_tol),
         "--max-rounds",
         "8",
         "--active-tol",
@@ -124,7 +126,22 @@ def main() -> int:
     parser.add_argument("--max-outer", type=int, default=100)
     parser.add_argument("--eps-abs", type=float, default=1e-7)
     parser.add_argument("--eps-rel", type=float, default=1e-6)
-    parser.add_argument("--feas-tol", type=float, default=1e-7)
+    parser.add_argument(
+        "--feas-tol",
+        type=float,
+        default=3e-8,
+        help=(
+            "solver-internal feasibility tolerance; kept stricter than the "
+            "host-side acceptance gate so boundary rounding cannot fail the "
+            "run"
+        ),
+    )
+    parser.add_argument(
+        "--gate-feas-tol",
+        type=float,
+        default=1e-7,
+        help="host-side max_violation acceptance tolerance",
+    )
     parser.add_argument("--timeout", type=float, default=14400.0)
     parser.add_argument(
         "--verbose",
@@ -134,6 +151,10 @@ def main() -> int:
     args = parser.parse_args()
     if args.max_candidates < 1:
         parser.error("--max-candidates must be positive")
+    if args.feas_tol < 0.0:
+        parser.error("--feas-tol must be nonnegative")
+    if args.gate_feas_tol < 0.0:
+        parser.error("--gate-feas-tol must be nonnegative")
 
     ns = [int(value) for value in args.ns.split(",") if value.strip()]
     periods = [
@@ -255,6 +276,7 @@ def main() -> int:
             "eps_abs": args.eps_abs,
             "eps_rel": args.eps_rel,
             "feas_tol": args.feas_tol,
+            "gate_feas_tol": args.gate_feas_tol,
             "timeout": args.timeout,
         },
         "runs": results,

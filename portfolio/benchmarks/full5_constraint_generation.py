@@ -100,6 +100,21 @@ def accuracy_gate_ok(
     )
 
 
+def finalize_generation_success(
+    final: dict[str, object],
+    success: bool,
+) -> bool:
+    """Persist the post-gate success flag back into the summary payload.
+
+    The solver loop sets ``success`` before the feasibility and accuracy gates
+    run. Any later gate failure only mutates the local variable, so the value
+    must be written back before the summary is appended and the process exit
+    code is derived from it.
+    """
+    final["success"] = bool(success)
+    return bool(success)
+
+
 def _parse_ns(value: str) -> list[int]:
     values = [int(item) for item in value.split(",") if item.strip()]
     if not values:
@@ -404,6 +419,15 @@ def main() -> int:
     parser.add_argument("--eps-abs", type=float, default=1e-7)
     parser.add_argument("--eps-rel", type=float, default=1e-6)
     parser.add_argument("--feas-tol", type=float, default=1e-7)
+    parser.add_argument(
+        "--gate-feas-tol",
+        type=float,
+        default=None,
+        help=(
+            "max_violation acceptance tolerance used by the host-side "
+            "accuracy gate; defaults to --feas-tol"
+        ),
+    )
     parser.add_argument("--gap-tol", type=float, default=1e-4)
     parser.add_argument("--min-outer", type=int, default=2)
     parser.add_argument("--check-interval", type=int, default=1)
@@ -454,6 +478,8 @@ def main() -> int:
     parser.add_argument("--summary-out", type=Path, default=None)
     args = parser.parse_args()
 
+    if args.gate_feas_tol is None:
+        args.gate_feas_tol = args.feas_tol
     if (args.global_budget_low is None) != (
         args.global_budget_high is None
     ):
@@ -466,6 +492,8 @@ def main() -> int:
         parser.error("--min-included-downside must be nonnegative")
     if args.gap_tol < 0.0:
         parser.error("--gap-tol must be nonnegative")
+    if args.gate_feas_tol < 0.0:
+        parser.error("--gate-feas-tol must be nonnegative")
     if args.periods < 1:
         parser.error("--periods must be positive")
     if args.row_batch_size < 1:
@@ -715,7 +743,7 @@ def main() -> int:
                     max_violation=float(final["max_violation"]),
                     violated_1e5=int(final["violated_1e-5"]),
                     gap_tol=args.gap_tol,
-                    feas_tol=args.feas_tol,
+                    feas_tol=args.gate_feas_tol,
                 )
                 if not final["accuracy_gate_ok"]:
                     success = False
@@ -723,6 +751,7 @@ def main() -> int:
             else:
                 final["accuracy_gate_ok"] = False
                 final["stop_reason"] = "accuracy_gate_failed"
+            success = finalize_generation_success(final, success)
             all_summaries.append(final)
             all_rounds.extend(
                 {"n_assets": n_assets, **row} for row in round_rows
@@ -748,6 +777,7 @@ def main() -> int:
             "eps_abs": args.eps_abs,
             "eps_rel": args.eps_rel,
             "feas_tol": args.feas_tol,
+            "gate_feas_tol": args.gate_feas_tol,
             "gap_tol": args.gap_tol,
             "min_outer": args.min_outer,
             "check_interval": args.check_interval,
