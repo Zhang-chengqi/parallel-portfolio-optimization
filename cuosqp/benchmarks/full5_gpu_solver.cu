@@ -572,12 +572,21 @@ __global__ void screen_halfspaces_kernel(const c_float* z,
     }
     if (tid == 0) {
         c_float slack = H[row] - sh[0];
+        /* Mirror the host classifier in portfolio/methods/row_selection.py
+           exactly: active means |slack| <= tol, near_active is the weakly
+           satisfied superset (slack <= tol), inactive is slack > tol.  The
+           three buckets violated / active / inactive partition the rows, so
+           their sum must stay equal to the emitted row count. */
         if (slack < -active_tol) {
             flags[row] = 1;
             atomicAdd(&counts[0], 1u);
-        } else if (slack <= active_tol) {
+        }
+        if (fabs_local(slack) <= active_tol) {
             atomicAdd(&counts[1], 1u);
-        } else {
+        } else if (slack > active_tol) {
+            atomicAdd(&counts[3], 1u);
+        }
+        if (slack <= active_tol) {
             atomicAdd(&counts[2], 1u);
         }
     }
@@ -1396,7 +1405,7 @@ int main(int argc, char** argv) {
         int32_t* d_screen_flags = (int32_t*)gpu_alloc(
             (size_t)nh * sizeof(int32_t));
         unsigned int* d_screen_counts = (unsigned int*)gpu_alloc(
-            3 * sizeof(unsigned int));
+            4 * sizeof(unsigned int));
         if (!d_screen_flags || !d_screen_counts) {
             std::fprintf(stderr, "screen allocation failed\n");
             return 1;
@@ -1405,7 +1414,7 @@ int main(int argc, char** argv) {
             d_screen_flags, 0, (size_t)nh * sizeof(int32_t)),
             "clear screen flags");
         cuda_check(cudaMemset(
-            d_screen_counts, 0, 3 * sizeof(unsigned int)),
+            d_screen_counts, 0, 4 * sizeof(unsigned int)),
             "clear screen counts");
         const char* tol_text = std::getenv("FULL5_SCREEN_TOL");
         c_float screen_tol = tol_text
@@ -1415,16 +1424,16 @@ int main(int argc, char** argv) {
             d_z, d_G_ptr, d_G_idx, d_G_val, d_H, d_EQ, nh,
             screen_tol, d_screen_flags, d_screen_counts);
         cuda_check(cudaDeviceSynchronize(), "screen synchronize");
-        unsigned int screen_counts[3] = {0u, 0u, 0u};
+        unsigned int screen_counts[4] = {0u, 0u, 0u, 0u};
         cuda_check(cudaMemcpy(
             screen_counts, d_screen_counts,
-            3 * sizeof(unsigned int), cudaMemcpyDeviceToHost),
+            4 * sizeof(unsigned int), cudaMemcpyDeviceToHost),
             "copy screen counts");
         std::printf(
-            "[screen] rows=%d violated=%u active=%u inactive=%u tol=%.3e "
-            "stop_reason=%s\n",
+            "[screen] rows=%d violated=%u active=%u near_active=%u "
+            "inactive=%u tol=%.3e stop_reason=%s\n",
             (int)nh, screen_counts[0], screen_counts[1],
-            screen_counts[2], (double)screen_tol,
+            screen_counts[2], screen_counts[3], (double)screen_tol,
             screen_counts[0] == 0u ? "converged" : "violated");
         gpu_free(d_screen_flags);
         gpu_free(d_screen_counts);

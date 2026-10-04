@@ -34,6 +34,7 @@ INT_KEYS = {
     "screen_rows",
     "screen_violated",
     "screen_active",
+    "screen_near_active",
     "screen_inactive",
 }
 
@@ -75,7 +76,8 @@ def parse_profile_metrics(stdout: str) -> dict[str, float | int]:
             if reason:
                 result["screen_stop_reason"] = reason.group(1)
             for key, raw in re.findall(
-                r"(rows|violated|active|inactive|tol)=([0-9.eE+-]+)",
+                r"(rows|violated|active|near_active|inactive|tol)="
+                r"([0-9.eE+-]+)",
                 line,
             ):
                 normalized = f"screen_{key}"
@@ -139,18 +141,31 @@ def screen_consistency_errors(
     rows: int,
     violated: int,
     active: int,
+    near_active: int,
     inactive: int,
 ) -> list[str]:
-    """Compare parsed CUDA screening counts with host-side diagnostics."""
+    """Compare parsed CUDA screening counts with host-side diagnostics.
+
+    The host classifier in portfolio/methods/row_selection.py defines
+    ``active`` as ``|slack| <= tol`` and ``near_active`` as ``slack <= tol``.
+    The CUDA screening kernel mirrors those definitions, and the three buckets
+    ``violated`` / ``active`` / ``inactive`` partition the exported rows.
+
+    The formal runner always enables ``FULL5_SCREEN``.  A missing ``[screen]``
+    record therefore means the flag did not reach the solver, the binary is
+    stale, or profiling output was lost -- all of which invalidate the audit
+    claim, so the absence itself is reported as an error.
+    """
     expected = {
         "screen_rows": int(rows),
         "screen_violated": int(violated),
         "screen_active": int(active),
+        "screen_near_active": int(near_active),
         "screen_inactive": int(inactive),
     }
     present = {key for key in expected if key in metrics}
     if not present:
-        return []
+        return ["screen_rows: missing (FULL5_SCREEN did not take effect)"]
 
     # A partial [screen] record is not trustworthy.  Treat missing fields as
     # a hard consistency failure instead of silently skipping them.

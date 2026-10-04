@@ -297,6 +297,12 @@ def _run_round(
                 profile=args.profile,
                 active_diag=args.active_diag,
                 graph=args.graph,
+                # Screening must be enabled for the CUDA [screen] record to
+                # exist.  Without it screen_consistency_errors() has nothing
+                # to compare against and the host/CUDA row check silently
+                # passes, so the audit field would be meaningless.
+                screen=True,
+                screen_tol=args.active_tol,
             ),
         )
     except subprocess.TimeoutExpired:
@@ -353,6 +359,7 @@ def _run_round(
         rows=exported_diagnostics.slack.size,
         violated=exported_diagnostics.violated.size,
         active=exported_diagnostics.active.size,
+        near_active=exported_diagnostics.near_active.size,
         inactive=exported_diagnostics.inactive.size,
     )
     backend_errors = (
@@ -391,10 +398,11 @@ def _run_round(
             profile_metrics, row_kernel_plan
         ),
         "screen_consistency": {
-            "checked": (
-                "screen_rows" in profile_metrics
-                or bool(args.persistent)
-            ),
+            # "checked" must reflect whether a CUDA [screen] record was
+            # actually parsed.  Deriving it from --persistent reported a
+            # successful host/CUDA comparison for runs that never produced
+            # screen data, which is exactly the audit gap this guards.
+            "checked": "screen_rows" in profile_metrics,
             "ok": not consistency_errors,
             "errors": consistency_errors,
             "persistent_checked": bool(args.persistent),
@@ -615,9 +623,11 @@ def main() -> int:
                         prob, z, args.active_tol
                     )
                     screen_check = row.get("screen_consistency") or {}
-                    if screen_check.get("checked") and not screen_check.get(
-                        "ok", True
-                    ):
+                    # The runner always enables FULL5_SCREEN, so a missing
+                    # [screen] record is a failure condition too, not a reason
+                    # to skip the check.  screen_consistency_errors() reports
+                    # the missing record, and ok=false stops the round here.
+                    if not screen_check.get("ok", True):
                         row["stop_reason"] = "screen_mismatch"
                         round_rows.append(row)
                         final_z = z

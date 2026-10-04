@@ -22,7 +22,7 @@ full5_gpu_solver: nv=1002000 nh_used=1004
   check          4.265s   10.2%
   halfspace_kernel_launches=4659300
   row0_nnz=2000 expected_path=2000 row1_nnz=999000 expected_pair=999000
-[screen] rows=1004 violated=3 active=10 inactive=991 tol=1.000e-05 stop_reason=violated
+[screen] rows=1004 violated=3 active=10 near_active=13 inactive=991 tol=1.000e-05 stop_reason=violated
 status=converged outer=4
 """
 
@@ -46,6 +46,7 @@ class ProfilingTests(unittest.TestCase):
         self.assertEqual(metrics["expected_pair"], 999000)
         self.assertEqual(metrics["screen_violated"], 3)
         self.assertEqual(metrics["screen_active"], 10)
+        self.assertEqual(metrics["screen_near_active"], 13)
         self.assertEqual(metrics["screen_inactive"], 991)
         self.assertAlmostEqual(metrics["screen_tol"], 1e-5)
         self.assertEqual(metrics["screen_stop_reason"], "violated")
@@ -76,6 +77,7 @@ class ProfilingTests(unittest.TestCase):
                 rows=1004,
                 violated=3,
                 active=10,
+                near_active=13,
                 inactive=991,
             ),
             [],
@@ -86,12 +88,49 @@ class ProfilingTests(unittest.TestCase):
                 rows=1004,
                 violated=4,
                 active=10,
+                near_active=13,
                 inactive=990,
             ),
             [
                 "screen_violated: cuda=3 host=4",
                 "screen_inactive: cuda=991 host=990",
             ],
+        )
+
+    def test_screen_consistency_uses_strict_active_semantics(self):
+        """A deeply violated row must not be counted as active on either side.
+
+        Regression for the host/CUDA mismatch where CUDA used ``slack <= tol``
+        while the host used ``abs(slack) <= tol``.
+        """
+        metrics = parse_profile_metrics(
+            "[screen] rows=4 violated=1 active=2 near_active=3 inactive=1 "
+            "tol=1.000e-05 stop_reason=violated\n"
+        )
+        self.assertEqual(
+            screen_consistency_errors(
+                metrics,
+                rows=4,
+                violated=1,
+                active=2,
+                near_active=3,
+                inactive=1,
+            ),
+            [],
+        )
+
+    def test_screen_consistency_requires_screen_record(self):
+        """A run without any [screen] record must fail instead of passing."""
+        self.assertEqual(
+            screen_consistency_errors(
+                {"sweeps": 10},
+                rows=10,
+                violated=0,
+                active=0,
+                near_active=0,
+                inactive=10,
+            ),
+            ["screen_rows: missing (FULL5_SCREEN did not take effect)"],
         )
 
     def test_screen_consistency_rejects_partial_record(self):
@@ -101,11 +140,13 @@ class ProfilingTests(unittest.TestCase):
                 rows=10,
                 violated=0,
                 active=0,
+                near_active=0,
                 inactive=10,
             ),
             [
                 "screen_active: missing",
                 "screen_inactive: missing",
+                "screen_near_active: missing",
                 "screen_violated: missing",
             ],
         )

@@ -3,12 +3,17 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import numpy as np
 
 from portfolio.benchmarks.full5_constraint_generation import (
     ROUND_HEADER,
     accuracy_gate_ok,
     _generation_rows,
     _profile_group_attribution,
+    _run_round,
     _solver_command,
     _write_round_csv,
     downside_slacks_in_row_order,
@@ -296,6 +301,79 @@ class ConstraintGenerationSchemaTests(unittest.TestCase):
                 for row in group["g_rows_exported"]
             )
         )
+
+    def test_run_round_enables_cuda_screening(self):
+        """The formal round must request FULL5_SCREEN.
+
+        Regression for the silently skipped host/CUDA row comparison: the
+        runner never set ``screen=True``, so the solver printed no ``[screen]``
+        record and the consistency check passed on an empty comparison.
+        """
+        prob = build_full5(4, N=1, global_budget=(0.0, 0.8))
+        common = {
+            "tau": 0.2,
+            "max_outer": 8,
+            "dykstra_iter": 3,
+            "eps_abs": 1e-5,
+            "eps_rel": 1e-4,
+            "feas_tol": 1e-5,
+            "min_outer": 2,
+        }
+        args = SimpleNamespace(
+            **common,
+            check_interval=1,
+            inner_check_interval=10,
+            precision="double",
+            row_batch_size=32,
+            row_plan_dir=None,
+            timeout=60.0,
+            persistent=False,
+            graph=False,
+            profile=True,
+            active_diag=True,
+            active_tol=1e-5,
+        )
+        captured: dict[str, object] = {}
+
+        def fake_run(command, **kwargs):
+            captured["env"] = kwargs["env"]
+            return SimpleNamespace(
+                returncode=1,
+                stdout="status=max_outer\n",
+                stderr="",
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            metadata_path = root / "problem.meta.json"
+            export_problem(
+                prob,
+                root / "problem.bin",
+                metadata_out=metadata_path,
+                **common,
+            )
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            base_rows, downside_rows = _generation_rows(metadata)
+            with patch(
+                "portfolio.benchmarks.full5_constraint_generation.subprocess.run",
+                side_effect=fake_run,
+            ):
+                _run_round(
+                    prob,
+                    set(),
+                    base_rows,
+                    downside_rows,
+                    args,
+                    np.float64,
+                    "solver-that-does-not-exist",
+                    root,
+                    0,
+                )
+
+        env = captured["env"]
+        self.assertEqual(env["FULL5_SCREEN"], "1")
+        self.assertEqual(env["FULL5_PROFILE"], "1")
+        self.assertEqual(env["FULL5_SCREEN_TOL"], "1e-05")
 
 
 if __name__ == "__main__":
