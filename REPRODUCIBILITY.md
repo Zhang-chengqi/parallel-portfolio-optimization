@@ -12,10 +12,10 @@
 |---|---|
 | 仓库 | `https://github.com/Zhang-chengqi/parallel-portfolio-optimization` |
 | 分支 | `main` |
-| 用于产生论文数值的提交 | `f0f4104`（`Fix figure semantics, verifier gates, and reproducibility boundary`） |
+| 用于产生论文数值的提交 | `ddf4abf`（`Note archived historical result batches`） |
 | 工作区状态 | 干净（`git status` 为空） |
-| 项目指纹 | `b53d1620ef915fbd1e92032fc4e27f8e5ff7c1a9d1a4ccfc84a4ecd0c9e6250c` |
-| 结果归档（本地） | `results/ppo_formal_20261005_v8/` |
+| 项目指纹 | `e165f690626de2e12b5f202ef5fc7af74e5d176bfbdfc1ca1be380a49f29cbc4` |
+| 结果归档（本地） | `results/ppo_formal_20261005_v9/` |
 
 正文表格中的数值全部取自上述提交的四个实验批次，四者共享同一提交号与
 同一指纹，`git_dirty=false`。
@@ -31,11 +31,11 @@
 
 | 报告章节 | 实验批次 | 结果文件（相对批次目录） |
 |---|---|---|
-| 表 2、图 1、图 2 | `persistent_20261005_v8` | `portfolio/full5_constraint_generation_sequential.json`、`..._persistent.json` |
-| 表 3、图 3 | `binding_20261005_v8` | `portfolio/binding/binding_n20_N1.json`、`binding_n20_N3.json` |
-| 表 4 | `multiperiod_20261005_v8` | `portfolio/full5_constraint_generation_N1.json`、`..._N3.json` |
-| 表 5 | `graph_20261005_v8` | `portfolio/full5_constraint_generation_graph.json`、`..._sequential.json` |
-| 审计结论 | — | `cluster_audit_20261005_v8.md`、`cluster_validate_20261005_v8.log` |
+| 表 2、图 1、图 2 | `persistent_20261005_v9` | `portfolio/full5_constraint_generation_sequential.json`、`..._persistent.json` |
+| 表 3、图 3 | `binding_20261005_v9` | `portfolio/binding/binding_n20_N1.json`、`binding_n20_N3.json` |
+| 表 4 | `multiperiod_20261005_v9` | `portfolio/full5_constraint_generation_N1.json`、`..._N3.json` |
+| 表 5 | `graph_20261005_v9` | `portfolio/full5_constraint_generation_graph.json`、`..._sequential.json` |
+| 审计结论 | — | `cluster_audit_20261005_v9.md`、`cluster_validate_20261005_v9.log` |
 
 每个批次目录同时包含 `manifest.json`（命令、环境、GPU、二进制哈希、
 逐步耗时）与 `state/*.json`（每个步骤的退出码、日志路径、代码版本）。
@@ -60,7 +60,7 @@
 ```bash
 git clone https://github.com/Zhang-chengqi/parallel-portfolio-optimization.git
 cd parallel-portfolio-optimization
-git checkout f0f4104
+git checkout ddf4abf
 
 source /etc/profile.d/lmod.sh
 ml CUDA/12.2.0
@@ -72,11 +72,11 @@ python scripts/build.py --skip-cpu --skip-um \
 
 FORMAL=1 \
 RUN_ROOT="$HOME/runs/dyan" \
-PERSISTENT_RUN=persistent_20261005_v8 \
-MULTIPERIOD_RUN=multiperiod_20261005_v8 \
-BINDING_RUN=binding_20261005_v8 \
-GRAPH_RUN=graph_20261005_v8 \
-AUDIT_RUN=cluster_audit_20261005_v8.md \
+PERSISTENT_RUN=persistent_20261005_v9 \
+MULTIPERIOD_RUN=multiperiod_20261005_v9 \
+BINDING_RUN=binding_20261005_v9 \
+GRAPH_RUN=graph_20261005_v9 \
+AUDIT_RUN=cluster_audit_20261005_v9.md \
 bash scripts/cluster_validate.sh "$PWD" 5
 ```
 
@@ -85,11 +85,11 @@ bash scripts/cluster_validate.sh "$PWD" 5
 结果目录。
 
 论文中的三幅图由归档结果直接生成。`scripts/plot_report_figures.py` 在
-`b455f57` 加入，早于产生数值的 `f0f4104`，因此在 `f0f4104` 上直接执行：
+`b455f57` 加入，早于产生数值的 `ddf4abf`，因此在 `ddf4abf` 上直接执行：
 
 ```bash
 git switch main
-# 将集群 RUN_ROOT 下的四个批次复制到 results/ppo_formal_20261005_v8/
+# 将集群 RUN_ROOT 下的四个批次复制到 results/ppo_formal_20261005_v9/
 python scripts/plot_report_figures.py
 ```
 
@@ -146,16 +146,16 @@ slack，并打印 `[screen]` 记录；Python 侧用同一容差复算同一份�
 以上历史目录已从 `results/` 移出并归档到工作区之外的备份包，不再随
 工作区保留。
 
-两次独立批次给出的对照比值（逐行 launch 的 solver 进程时间 ÷ persistent
-sweep 的 solver 进程时间）分别为 $0.9896$ 与 $0.9724$：两批都没有显示
-persistent 更快，同时批次间波动远大于该差异。这本身就是正文不声明时间
-加速的依据。
+三次独立批次给出的对照比值（逐行 launch 的 solver 进程时间 ÷ persistent
+sweep 的 solver 进程时间）分别为 $0.9896$、$0.9724$ 与 $1.0826$：符号在
+三批之间不一致，且批次间波动远大于两种执行方式的差异。这本身就是正文
+不声明时间加速的依据。
 
 ---
 
 ## 8. 后续提交与产生数值的提交的关系
 
-产生论文数值的提交是 `f0f4104`，即当前 `main`。提交历史中与数值相关的
+产生论文数值的提交是 `ddf4abf`，即当前 `main`。提交历史中与数值相关的
 变化如下：
 
 | 提交 | 内容 | 对数值的影响 |
@@ -165,7 +165,9 @@ persistent 更快，同时批次间波动远大于该差异。这本身就是正
 | `721ad10` | 图表标签中文化 | 无 |
 | `ab89946`、`0eb59a9` | 报告说明与第三幅图 | 无 |
 | `f534c66` | 复现记录与仓库边界说明 | 无 |
-| `f0f4104` | 图语义、验证门禁与复现边界修订（产生 v8 数值） | — |
+| `f0f4104` | 图语义与验证门禁修订（v8 批次） | 无 |
+| `e13706b` | 指纹行尾规范化与默认 run id | 指纹定义改变；数值不变 |
+| `ddf4abf` | 历史结果归档说明（产生 v9 数值） | — |
 
 复核时若发现后续提交上的重跑结果与论文数值不一致，应视为代码或环境发生
 了未记录的变化，而不是数值本身的性质。
