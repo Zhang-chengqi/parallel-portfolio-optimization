@@ -5,8 +5,8 @@ Inputs are read from the archived formal run directory (relative to the
 repository root) so the figures can be rebuilt from the same evidence the
 report quotes:
 
-  results/ppo_formal_20261004_v7/persistent_20261004_v7/...
-  results/ppo_formal_20261004_v7/graph_20261004_v7/...
+  results/ppo_formal_20261005_v8/persistent_20261005_v8/...
+  results/ppo_formal_20261005_v8/graph_20261005_v8/...
 
 Outputs:
   report/figures/fig_launch_count.pdf
@@ -30,7 +30,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
 ROOT = Path(__file__).resolve().parents[1]
-RUN_ROOT = ROOT / "results" / "ppo_formal_20261004_v7"
+RUN_ROOT = ROOT / "results" / "ppo_formal_20261005_v8"
 FIG_DIR = ROOT / "report" / "figures"
 
 # 字体：中文正文用宋体，西文与数字用 Times New Roman，与报告正文一致。
@@ -77,15 +77,15 @@ def figure_launch_count() -> Path:
     "halfspace kernel launches".
     """
     seq = load(
-        "persistent_20261004_v7",
+        "persistent_20261005_v8",
         "full5_constraint_generation_sequential.json",
     )
     per = load(
-        "persistent_20261004_v7",
+        "persistent_20261005_v8",
         "full5_constraint_generation_persistent.json",
     )
     graph = load(
-        "graph_20261004_v7",
+        "graph_20261005_v8",
         "full5_constraint_generation_graph.json",
     )
 
@@ -172,11 +172,11 @@ def figure_phase_time() -> Path:
     unchanged while the attribution moves.
     """
     seq = load(
-        "persistent_20261004_v7",
+        "persistent_20261005_v8",
         "full5_constraint_generation_sequential.json",
     )["rounds"][0]["profile"]
     per = load(
-        "persistent_20261004_v7",
+        "persistent_20261005_v8",
         "full5_constraint_generation_persistent.json",
     )["rounds"][0]["profile"]
 
@@ -294,7 +294,7 @@ def figure_binding_rounds() -> Path:
     ):
         path = (
             RUN_ROOT
-            / "binding_20261004_v7"
+            / "binding_20261005_v8"
             / "portfolio"
             / "binding"
             / name

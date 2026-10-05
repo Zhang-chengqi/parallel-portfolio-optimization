@@ -12,10 +12,10 @@
 |---|---|
 | 仓库 | `https://github.com/Zhang-chengqi/parallel-portfolio-optimization` |
 | 分支 | `main` |
-| 用于产生论文数值的提交 | `a2ce5917`（`Enforce host/CUDA row-screening consistency`） |
+| 用于产生论文数值的提交 | `f0f4104`（`Fix figure semantics, verifier gates, and reproducibility boundary`） |
 | 工作区状态 | 干净（`git status` 为空） |
-| 项目指纹 | `65ed06af2e63a852e91cbe06d28f5fbc592e2794e591f34b4435d803e13a8953` |
-| 结果归档（本地） | `results/ppo_formal_20261004_v7/` |
+| 项目指纹 | `b53d1620ef915fbd1e92032fc4e27f8e5ff7c1a9d1a4ccfc84a4ecd0c9e6250c` |
+| 结果归档（本地） | `results/ppo_formal_20261005_v8/` |
 
 正文表格中的数值全部取自上述提交的四个实验批次，四者共享同一提交号与
 同一指纹，`git_dirty=false`。
@@ -31,11 +31,11 @@
 
 | 报告章节 | 实验批次 | 结果文件（相对批次目录） |
 |---|---|---|
-| 表 2、图 1、图 2 | `persistent_20261004_v7` | `portfolio/full5_constraint_generation_sequential.json`、`..._persistent.json` |
-| 表 3、图 3 | `binding_20261004_v7` | `portfolio/binding/binding_n20_N1.json`、`binding_n20_N3.json` |
-| 表 4 | `multiperiod_20261004_v7` | `portfolio/full5_constraint_generation_N1.json`、`..._N3.json` |
-| 表 5 | `graph_20261004_v7` | `portfolio/full5_constraint_generation_graph.json`、`..._sequential.json` |
-| 审计结论 | — | `cluster_audit_20261004_v7.md`、`cluster_validate_20261004_v7.log` |
+| 表 2、图 1、图 2 | `persistent_20261005_v8` | `portfolio/full5_constraint_generation_sequential.json`、`..._persistent.json` |
+| 表 3、图 3 | `binding_20261005_v8` | `portfolio/binding/binding_n20_N1.json`、`binding_n20_N3.json` |
+| 表 4 | `multiperiod_20261005_v8` | `portfolio/full5_constraint_generation_N1.json`、`..._N3.json` |
+| 表 5 | `graph_20261005_v8` | `portfolio/full5_constraint_generation_graph.json`、`..._sequential.json` |
+| 审计结论 | — | `cluster_audit_20261005_v8.md`、`cluster_validate_20261005_v8.log` |
 
 每个批次目录同时包含 `manifest.json`（命令、环境、GPU、二进制哈希、
 逐步耗时）与 `state/*.json`（每个步骤的退出码、日志路径、代码版本）。
@@ -60,7 +60,7 @@
 ```bash
 git clone https://github.com/Zhang-chengqi/parallel-portfolio-optimization.git
 cd parallel-portfolio-optimization
-git checkout a2ce5917
+git checkout f0f4104
 
 source /etc/profile.d/lmod.sh
 ml CUDA/12.2.0
@@ -72,11 +72,11 @@ python scripts/build.py --skip-cpu --skip-um \
 
 FORMAL=1 \
 RUN_ROOT="$HOME/runs/dyan" \
-PERSISTENT_RUN=persistent_20261004_v7 \
-MULTIPERIOD_RUN=multiperiod_20261004_v7 \
-BINDING_RUN=binding_20261004_v7 \
-GRAPH_RUN=graph_20261004_v7 \
-AUDIT_RUN=cluster_audit_20261004_v7.md \
+PERSISTENT_RUN=persistent_20261005_v8 \
+MULTIPERIOD_RUN=multiperiod_20261005_v8 \
+BINDING_RUN=binding_20261005_v8 \
+GRAPH_RUN=graph_20261005_v8 \
+AUDIT_RUN=cluster_audit_20261005_v8.md \
 bash scripts/cluster_validate.sh "$PWD" 5
 ```
 
@@ -84,13 +84,12 @@ bash scripts/cluster_validate.sh "$PWD" 5
 审计，并在 `FORMAL=1` 下强制要求干净工作区、构建 provenance 与仓库外的
 结果目录。
 
-论文中的三幅图由归档结果直接生成。注意 `scripts/plot_report_figures.py`
-是在产生论文数值的 `a2ce5917` **之后**（`b455f57`）才加入的，因此这一步
-必须在当前 `main` 或 `b455f57` 及之后的任意提交上执行：
+论文中的三幅图由归档结果直接生成。`scripts/plot_report_figures.py` 在
+`b455f57` 加入，早于产生数值的 `f0f4104`，因此在 `f0f4104` 上直接执行：
 
 ```bash
 git switch main
-# 将集群 RUN_ROOT 下的四个批次复制到 results/ppo_formal_20261004_v7/
+# 将集群 RUN_ROOT 下的四个批次复制到 results/ppo_formal_20261005_v8/
 python scripts/plot_report_figures.py
 ```
 
@@ -122,8 +121,8 @@ slack，并打印 `[screen]` 记录；Python 侧用同一容差复算同一份�
 
 ## 6. 计时可分辨精度
 
-本批实验所在节点为多用户共享节点。同一实例的重复运行显示，solver 进程
-时间的批间波动在 1% 量级；同一批次内与本次改动无关的量（MOSEK 参考解
+本批实验所在节点为多用户共享节点。同一实例在不同批次之间的 solver
+进程时间波动可达 10% 以上；同一批次内与本次改动无关的量（MOSEK 参考解
 时间、问题导出时间）也会同向变化。因此：
 
 - 报告中的 launch 次数、sweep 数、目标值、gap 与违反量是确定性量，可用于
@@ -145,25 +144,25 @@ slack，并打印 `[screen]` 记录；Python 侧用同一容差复算同一份�
 | 更早的 `v3`/`v4` 等 | 源码、模型或运行协议与当前版本不同 | 仅保留为历史诊断，见 `report/result_audit.md` |
 
 两次独立批次给出的对照比值（逐行 launch 的 solver 进程时间 ÷ persistent
-sweep 的 solver 进程时间）分别为 $1.0056$ 与 $0.9896$：一次显示 persistent
-略快、一次显示略慢，符号相反且都远小于上述计时波动。这本身就是正文不
-声明时间加速的依据。
+sweep 的 solver 进程时间）分别为 $0.9896$ 与 $0.9724$：两批都没有显示
+persistent 更快，同时批次间波动远大于该差异。这本身就是正文不声明时间
+加速的依据。
 
 ---
 
 ## 8. 后续提交与产生数值的提交的关系
 
-产生论文数值的提交是 `a2ce5917`。其后没有再次运行过集群实验，后续提交只
-改动正文、图表与文档，因此在后续提交上按第 4 节重跑，得到的结果应与论文
-数值在浮点精度内一致：
+产生论文数值的提交是 `f0f4104`，即当前 `main`。提交历史中与数值相关的
+变化如下：
 
 | 提交 | 内容 | 对数值的影响 |
 |---|---|---|
-| `a2ce5917` | 行分类交叉检查的修复（产生论文数值） | — |
+| `a2ce5917` | 行分类交叉检查修复 | 数值一致性不变 |
 | `b455f57` | 报告改写为论文式实验章 | 无 |
 | `721ad10` | 图表标签中文化 | 无 |
 | `ab89946`、`0eb59a9` | 报告说明与第三幅图 | 无 |
 | `f534c66` | 复现记录与仓库边界说明 | 无 |
+| `f0f4104` | 图语义、验证门禁与复现边界修订（产生 v8 数值） | — |
 
 复核时若发现后续提交上的重跑结果与论文数值不一致，应视为代码或环境发生
 了未记录的变化，而不是数值本身的性质。
