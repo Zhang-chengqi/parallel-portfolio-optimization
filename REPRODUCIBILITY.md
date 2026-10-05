@@ -60,7 +60,7 @@
 ```bash
 git clone https://github.com/Zhang-chengqi/parallel-portfolio-optimization.git
 cd parallel-portfolio-optimization
-git checkout ddf4abf
+git checkout d94d6d4
 
 source /etc/profile.d/lmod.sh
 ml CUDA/12.2.0
@@ -84,8 +84,9 @@ bash scripts/cluster_validate.sh "$PWD" 5
 审计，并在 `FORMAL=1` 下强制要求干净工作区、构建 provenance 与仓库外的
 结果目录。
 
-论文中的三幅图由归档结果直接生成。`scripts/plot_report_figures.py` 在
-`b455f57` 加入，早于产生数值的 `ddf4abf`，因此在 `ddf4abf` 上直接执行：
+论文中的三幅图由归档结果直接生成。`scripts/plot_report_figures.py` 自
+`b455f57` 起已纳入 Git；数值运行在 `d94d6d4` 上完成后，切换到当前 `main`
+并从归档 JSON 生成图：
 
 ```bash
 git switch main
@@ -155,8 +156,9 @@ $1.1487$：符号在不同批次之间不一致，且批次间波动远大于两
 
 ## 8. 后续提交与产生数值的提交的关系
 
-产生论文数值的提交是 `ddf4abf`，即当前 `main`。提交历史中与数值相关的
-变化如下：
+产生论文数值的提交是 `d94d6d4`，也是四个正式 manifest 记录的提交。当前
+`main` 在该提交之后还包含报告排版、封面资源与文档修订，这些变化不重新定义
+论文数值。提交历史中与数值相关的变化如下：
 
 | 提交 | 内容 | 对数值的影响 |
 |---|---|---|

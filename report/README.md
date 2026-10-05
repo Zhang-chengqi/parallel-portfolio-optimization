@@ -5,15 +5,15 @@
 | 文件 | 说明 |
 |---|---|
 | `report.tex` | 当前正式中文报告，含学校封面、页眉与目录（UTF-8 with BOM，请保持该编码） |
-| `report.pdf` | 由 `report.tex` 编译得到 |
-| `figures/fig_launch_count.pdf` | 图 1：host 侧启动 / 重放调用次数对照 |
-| `figures/fig_phase_time.pdf` | 图 2：阶段时间分解 |
-| `figures/fig_binding_rounds.pdf` | 图 3：约束生成轮次 |
+| `report.pdf` | 本地编译产物，不纳入 Git |
+| `figures/fig_launch_count.pdf` | 图 1，本地生成，不纳入 Git |
+| `figures/fig_phase_time.pdf` | 图 2，本地生成，不纳入 Git |
+| `figures/fig_binding_rounds.pdf` | 图 3，本地生成，不纳入 Git |
 | `school.png` | 封面校徽 |
-| `archive/report_legacy.tex` | 旧版正文，仅作历史记录 |
+| `archive/report_legacy.tex` | 旧版正文，仅作本地历史记录，不纳入 Git |
 | `scripts/` | 早期实验绘图脚本，读取运行目录下的 CSV |
-| `draft_v2.md` | 早期方法摘要草稿（历史） |
-| `result_audit.md` | 当前结果效力审计与历史批次边界 |
+| `draft_v2.md` | 早期方法摘要草稿，仅作本地历史记录，不纳入 Git |
+| `result_audit.md` | 当前结果效力审计与历史批次边界，纳入 Git |
 
 ## 编译
 
@@ -26,11 +26,12 @@ xelatex -interaction=nonstopmode -halt-on-error report.tex   # 第三遍确保�
 
 要求 TeX Live（含 `ctex`、`titlesec`、`fancyhdr`、`bookmark`）与系统中的
 宋体、Times New Roman 字体。正文引用的三幅图由
-`scripts/plot_report_figures.py` 生成。
+仓库根目录的 `scripts/plot_report_figures.py` 生成。
 
 ## 生成正文的图
 
 ```bash
+cd ..
 python scripts/plot_report_figures.py
 ```
 
@@ -43,6 +44,6 @@ python scripts/plot_report_figures.py
 
 ## 论文数字的来源
 
-正文表格与图的所有数值都来自同一次归档运行，其代码版本、提交号、指纹、
+正文表格与图的所有数值都来自同一正式结果归档，其代码版本、提交号、指纹、
 复现命令与逐字段核对方式记录在仓库根目录的 `REPRODUCIBILITY.md`。正文不
 出现运行目录名或版本标签；需要复核时以该文件为准。

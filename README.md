@@ -4,7 +4,7 @@
 
 - **cuosqp**：GPU 加速的 ADMM QP 求解器。基于论文 *GPU-accelerated ADMM for Large-scale Quadratic Programming*（Schubiger, Banjac & Lygeros, JPDC 2020）复现并改进，CUDA 代数后端与 PCG 线性系统求解器全部从零编写。
 - **portfolio**：基于 Fama-French 数据的组合优化基准，对比 GPU 求解器与 MOSEK 等求解器的性能。
-- **report**：LaTeX 正文与结果绘图脚本。`report/report.tex` 是当前正式中文正文，`report/report.tex` 仅保留为历史版本；正文源文件已纳入 Git，正文 PDF 与图 PDF 暂不跟踪。克隆后需要先把集群正式运行结果复制到 `results/formal/`，再运行 `scripts/plot_report_figures.py` 生成图，最后用 `xelatex` 编译。
+- **report**：LaTeX 正文与结果绘图脚本。`report/report.tex` 是当前正式中文正文，旧版正文保存在本地 `report/archive/report_legacy.tex`；正文源文件已纳入 Git，正文 PDF 与图 PDF 暂不跟踪。克隆后需要先把集群正式运行结果复制到 `results/formal/`，再运行 `scripts/plot_report_figures.py` 生成图，最后用 `xelatex` 编译。
 
 ## 仓库结构
 
@@ -182,7 +182,7 @@ python -m portfolio.benchmarks.full5_multigpu \
 当前源码的 persistent/multiperiod 正式 run 已通过集群 manifest 和审计器。
 当前正式运行中，persistent 把 halfspace kernel launch 从 50,400 降到
 12,600，CUDA Graph 把 host 侧启动调用降到 1,260 次 replay（图内
-halfspace 节点数不变）。三次独立批次的求解时间比值符号不一致，说明
+halfspace 节点数不变）。四次独立批次的求解时间比值符号不一致，说明
 时间差异由节点负载主导，报告不宣称已有稳定 speedup。
 
 普通基准可以覆盖 `compare_all.py` 的 `n<=1000`、`structure_scan.py` 的
