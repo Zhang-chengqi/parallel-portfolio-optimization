@@ -4,6 +4,7 @@ from experiments.registry import dependency_closure, dependency_order
 from scripts.run_all import (
     PROJECT_ROOT,
     Step,
+    fingerprint_bytes,
     fingerprint_input_paths,
     profile_steps,
     project_fingerprint,
@@ -106,6 +107,20 @@ def test_cluster_validation_script_covers_required_profiles():
     assert "--profile multiperiod" in script
     assert "scripts/verify_run.py" in script
     assert "scripts/audit_cluster_results.py" in script
+
+
+def test_fingerprint_normalizes_text_line_endings(tmp_path):
+    lf = tmp_path / "lf.py"
+    crlf = tmp_path / "crlf.py"
+    lf.write_bytes(b"alpha\nbeta\n")
+    crlf.write_bytes(b"alpha\r\nbeta\r\n")
+    assert fingerprint_bytes(lf) == fingerprint_bytes(crlf)
+
+
+def test_fingerprint_hashes_binary_verbatim(tmp_path):
+    blob = tmp_path / "blob.bin"
+    blob.write_bytes(b"\x00\x01\r\n")
+    assert fingerprint_bytes(blob) == b"\x00\x01\r\n"
 
 
 def test_fingerprint_includes_data_and_excludes_temp():

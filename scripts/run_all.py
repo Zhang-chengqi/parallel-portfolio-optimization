@@ -953,13 +953,27 @@ def fingerprint_input_paths() -> list[Path]:
     return selected
 
 
+def fingerprint_bytes(path: Path) -> bytes:
+    """Read a fingerprint input with text line endings normalized to LF.
+
+    The fingerprint must be identical whether the repository was checked out
+    on Windows (CRLF) or Linux (LF).  Without this normalization the same
+    revision records different provenance on two machines.  Binary inputs are
+    hashed verbatim.
+    """
+    data = path.read_bytes()
+    if b"\x00" in data[:8192]:
+        return data
+    return data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
 @lru_cache(maxsize=1)
 def project_fingerprint() -> str:
     digest = hashlib.sha256()
     for path in fingerprint_input_paths():
         try:
             digest.update(path.relative_to(PROJECT_ROOT).as_posix().encode())
-            digest.update(path.read_bytes())
+            digest.update(fingerprint_bytes(path))
         except OSError:
             continue
     return digest.hexdigest()
