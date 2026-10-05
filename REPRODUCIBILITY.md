@@ -12,22 +12,27 @@
 |---|---|
 | 仓库 | `https://github.com/Zhang-chengqi/parallel-portfolio-optimization` |
 | 分支 | `main` |
-| 提交 | `a2ce5917`（`Enforce host/CUDA row-screening consistency`） |
+| 用于产生论文数值的提交 | `a2ce5917`（`Enforce host/CUDA row-screening consistency`） |
 | 工作区状态 | 干净（`git status` 为空） |
 | 项目指纹 | `65ed06af2e63a852e91cbe06d28f5fbc592e2794e591f34b4435d803e13a8953` |
-| 结果归档 | `results/ppo_formal_20261004_v7/` |
+| 结果归档（本地） | `results/ppo_formal_20261004_v7/` |
 
 正文表格中的数值全部取自上述提交的四个实验批次，四者共享同一提交号与
 同一指纹，`git_dirty=false`。
+
+注意：`results/` 与 `report/*.pdf` 按 `.gitignore` 的策略不入库，因此从
+远端 clone 得到的是**代码与正文**，不是结果文件。结果可以按第 4 节在集群
+上重新生成；第 2 节的路径描述的是归档目录的内部结构，只在保存了归档的
+机器上可见。第 7 节说明后续提交与用于产生数值的提交之间的关系。
 
 ---
 
 ## 2. 实验批次与结果文件
 
-| 报告章节 | 实验批次 | 结果文件 |
+| 报告章节 | 实验批次 | 结果文件（相对批次目录） |
 |---|---|---|
 | 表 2、图 1、图 2 | `persistent_20261004_v7` | `portfolio/full5_constraint_generation_sequential.json`、`..._persistent.json` |
-| 表 3 | `binding_20261004_v7` | `portfolio/binding/binding_n20_N1.json`、`binding_n20_N3.json` |
+| 表 3、图 3 | `binding_20261004_v7` | `portfolio/binding/binding_n20_N1.json`、`binding_n20_N3.json` |
 | 表 4 | `multiperiod_20261004_v7` | `portfolio/full5_constraint_generation_N1.json`、`..._N3.json` |
 | 表 5 | `graph_20261004_v7` | `portfolio/full5_constraint_generation_graph.json`、`..._sequential.json` |
 | 审计结论 | — | `cluster_audit_20261004_v7.md`、`cluster_validate_20261004_v7.log` |
@@ -136,3 +141,21 @@ slack，并打印 `[screen]` 记录；Python 侧用同一容差复算同一份�
 sweep 的 solver 进程时间）分别为 $1.0056$ 与 $0.9896$：一次显示 persistent
 略快、一次显示略慢，符号相反且都远小于上述计时波动。这本身就是正文不
 声明时间加速的依据。
+
+---
+
+## 8. 后续提交与产生数值的提交的关系
+
+产生论文数值的提交是 `a2ce5917`。其后没有再次运行过集群实验，后续提交只
+改动正文、图表与文档，因此在后续提交上按第 4 节重跑，得到的结果应与论文
+数值在浮点精度内一致：
+
+| 提交 | 内容 | 对数值的影响 |
+|---|---|---|
+| `a2ce5917` | 行分类交叉检查的修复（产生论文数值） | — |
+| `b455f57` | 报告改写为论文式实验章 | 无 |
+| `721ad10` | 图表标签中文化 | 无 |
+| `ab89946`、`0eb59a9` | 报告说明与第三幅图 | 无 |
+
+复核时若发现后续提交上的重跑结果与论文数值不一致，应视为代码或环境发生
+了未记录的变化，而不是数值本身的性质。
