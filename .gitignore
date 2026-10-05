@@ -57,5 +57,6 @@ report/*
 !report/README.md
 !report/scripts/
 !report/report.tex
+!report/school.png
 # 图 PDF 与正文 PDF 暂不跟踪；克隆后运行 scripts/plot_report_figures.py 生成。
 report/figures/*
