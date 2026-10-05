@@ -1,0 +1,138 @@
+# 可复现性记录
+
+本文件是报告 `report/report_v2.tex` 的追溯附录，记录论文正文所引用结果的
+代码版本、运行命令、结果归档位置与审计结论。报告正文不出现运行目录名、
+提交号或指纹；这些信息集中在本文档中，供复核使用。
+
+---
+
+## 1. 论文结果对应的代码版本
+
+| 项 | 值 |
+|---|---|
+| 仓库 | `https://github.com/Zhang-chengqi/parallel-portfolio-optimization` |
+| 分支 | `main` |
+| 提交 | `a2ce5917`（`Enforce host/CUDA row-screening consistency`） |
+| 工作区状态 | 干净（`git status` 为空） |
+| 项目指纹 | `65ed06af2e63a852e91cbe06d28f5fbc592e2794e591f34b4435d803e13a8953` |
+| 结果归档 | `results/ppo_formal_20261004_v7/` |
+
+正文表格中的数值全部取自上述提交的四个实验批次，四者共享同一提交号与
+同一指纹，`git_dirty=false`。
+
+---
+
+## 2. 实验批次与结果文件
+
+| 报告章节 | 实验批次 | 结果文件 |
+|---|---|---|
+| 表 2、图 1、图 2 | `persistent_20261004_v7` | `portfolio/full5_constraint_generation_sequential.json`、`..._persistent.json` |
+| 表 3 | `binding_20261004_v7` | `portfolio/binding/binding_n20_N1.json`、`binding_n20_N3.json` |
+| 表 4 | `multiperiod_20261004_v7` | `portfolio/full5_constraint_generation_N1.json`、`..._N3.json` |
+| 表 5 | `graph_20261004_v7` | `portfolio/full5_constraint_generation_graph.json`、`..._sequential.json` |
+| 审计结论 | — | `cluster_audit_20261004_v7.md`、`cluster_validate_20261004_v7.log` |
+
+每个批次目录同时包含 `manifest.json`（命令、环境、GPU、二进制哈希、
+逐步耗时）与 `state/*.json`（每个步骤的退出码、日志路径、代码版本）。
+
+---
+
+## 3. 硬件与软件环境
+
+| 项 | 值 |
+|---|---|
+| 集群节点 | `node11`，多用户共享节点 |
+| GPU | NVIDIA GeForce RTX 4090，24564 MiB，计算能力 8.9 |
+| CUDA | 12.2.91（`ml CUDA/12.2.0`） |
+| MOSEK | 11.2.4 |
+| Python | 3.10.21（conda 环境 `dyan`） |
+| 编译变体 | `gpu`（单精度）与 `double`（双精度），论文结果取自 `double` |
+
+---
+
+## 4. 复现步骤
+
+```bash
+git clone https://github.com/Zhang-chengqi/parallel-portfolio-optimization.git
+cd parallel-portfolio-optimization
+git checkout a2ce5917
+
+source /etc/profile.d/lmod.sh
+ml CUDA/12.2.0
+conda activate dyan
+
+python -m pytest -q
+python scripts/build.py --skip-cpu --skip-um \
+  --metadata-out "$PWD/cuosqp/build/build_metadata.json"
+
+FORMAL=1 \
+RUN_ROOT="$HOME/runs/dyan" \
+PERSISTENT_RUN=persistent_20261004_v7 \
+MULTIPERIOD_RUN=multiperiod_20261004_v7 \
+BINDING_RUN=binding_20261004_v7 \
+GRAPH_RUN=graph_20261004_v7 \
+AUDIT_RUN=cluster_audit_20261004_v7.md \
+bash scripts/cluster_validate.sh "$PWD" 5
+```
+
+`cluster_validate.sh` 依次执行环境预检、测试、CUDA 构建、四个实验批次与
+审计，并在 `FORMAL=1` 下强制要求干净工作区、构建 provenance 与仓库外的
+结果目录。
+
+论文中的两幅图由归档结果直接生成：
+
+```bash
+python scripts/plot_report_figures.py
+```
+
+---
+
+## 5. 数值一致性核对
+
+复核正文表格时，可直接比较以下字段（全部位于各批次的
+`portfolio/full5_constraint_generation_*.json` 与 `binding/*.json`）：
+
+| 正文位置 | JSON 字段 |
+|---|---|
+| launch 次数、sweep 数、replay 数 | `runs[0].rounds[0].profile.halfspace_kernel_launches`、`.sweeps`、`.graph_replays` |
+| 求解时间 | `runs[0].timings.solver_process_wall_s`；阶段时间在 `rounds[0].profile.*_s` |
+| 目标值、gap、违反量 | `runs[0].objective`、`.obj_gap`、`.max_violation`、`.violated_1e-5` |
+| 约束生成轮次 | `runs[0].rounds[*].included_downside`、`.new_rows`、`.stop_reason` |
+| 行分类交叉检查 | `runs[0].rounds[*].screen_consistency` 与 `profile.screen_*` |
+
+行分类交叉检查的语义：solver 进程在每轮结束前对导出投影集重新计算每行
+slack，并打印 `[screen]` 记录；Python 侧用同一容差复算同一份数据，逐项
+比较导出行数、违反行数、active 行数、near-active 行数与 inactive 行数。
+两侧的 `active` 均定义为 $|\mathrm{slack}|\le\tau$。任一计数不一致、或
+记录缺失，该轮直接判失败。本提交对应的四个批次共 16 个轮次全部通过。
+
+---
+
+## 6. 计时可分辨精度
+
+本批实验所在节点为多用户共享节点。同一实例的重复运行显示，solver 进程
+时间的批间波动在 1% 量级；同一批次内与本次改动无关的量（MOSEK 参考解
+时间、问题导出时间）也会同向变化。因此：
+
+- 报告中的 launch 次数、sweep 数、目标值、gap 与违反量是确定性量，可用于
+  结论；
+- 求解时间只作为单次实测值报告，不用于比较两种执行方式的效率；
+- 若需要给出时间结论，必须改为在同一时段内交替重复的受控 A/B 计时，
+  并同时记录节点负载与 GPU 时钟。
+
+---
+
+## 7. 与历史批次的差异
+
+论文正文只报告上述单一代码版本的结果。此前批次的差异记录在此，避免与
+正式结论混淆：
+
+| 批次 | 差异 | 处理 |
+|---|---|---|
+| `20261003_v6` 及更早 | 未启用行分类交叉检查，且一致性字段存在误报 | 不作为论文证据；其数值与当前批次在浮点精度内一致 |
+| 更早的 `v3`/`v4` 等 | 源码、模型或运行协议与当前版本不同 | 仅保留为历史诊断，见 `report/result_audit.md` |
+
+两次独立批次给出的对照比值（逐行 launch 的 solver 进程时间 ÷ persistent
+sweep 的 solver 进程时间）分别为 $1.0056$ 与 $0.9896$：一次显示 persistent
+略快、一次显示略慢，符号相反且都远小于上述计时波动。这本身就是正文不
+声明时间加速的依据。

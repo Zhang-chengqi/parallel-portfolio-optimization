@@ -52,8 +52,13 @@ cuosqp/results/
 *.pth
 *.onnx
 
-# ---- report：只保留入口说明和画图脚本，不上传正文、图表与导出物 ----
+# ---- report：上传正文与图源，不上传导出物（PDF 由 LaTeX 中间产物规则排除）----
 report/*
 !report/README.md
 !report/scripts/
-report/figures/
+!report/report_v2.tex
+# 只上传当前正文引用的两幅图；旧版本报告的图表保留在本地，不上传。
+!report/figures/
+report/figures/*
+!report/figures/fig_launch_count.pdf
+!report/figures/fig_phase_time.pdf

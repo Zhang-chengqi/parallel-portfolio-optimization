@@ -1,0 +1,1098 @@
+\documentclass[UTF8,a4paper,12pt]{ctexart}
+\usepackage{amsmath,amssymb,booktabs,tabularx,array,enumitem}
+\usepackage{geometry,graphicx,xcolor}
+% 打印稿不区分链接颜色：引用与交叉引用保持黑色，避免彩色在灰度打印下变浅。
+\usepackage[hidelinks,colorlinks=false]{hyperref}
+\usepackage[font=small]{caption}
+\geometry{left=25mm,right=25mm,top=25mm,bottom=25mm}
+
+\title{面向完整投资组合二次规划的结构化 cuOSQP 扩展}
+\author{张诚琪\\中国科学技术大学\\大学生研究计划（项目编号 20251204）}
+\date{2026 年 10 月}
+
+\newcommand{\pending}[1]{\textcolor{red}{[待集群验证：#1]}}
+
+\begin{document}
+\maketitle
+\sloppy
+
+\begin{abstract}
+本文研究 \texttt{sol\_constraints.pdf} 给出的完整投资组合二次规划。
+该模型同时包含资产风险、路径偏离 $L^1$、完整成对差分 $L^1$ 以及逐资产
+downside 耦合约束。显式展开后，问题仍保持稀疏的局部变量块，但 pair-L1
+预算行和 downside 行会产生随资产数二次增长的非零元与大量串行投影步骤，
+因此它是典型的“稀疏变量、结构化稠密行”二次规划，而不是普通稠密 QP。
+
+本文保留 cuOSQP 的稀疏 ADMM、GPU PCG 和原始五约束模型，围绕结构化行工作
+提出三项可验证设计：基于完整行诊断的精确 downside 约束生成、连接 Python
+与 CUDA 的行元数据和可校验的二进制 row plan 接口，以及在单个持久 block 内保持原顺序与
+correction 语义的 halfspace sweep。本文同时给出模型的 lifted QP 等价形式、
+约束生成的条件精确性、persistent 更新与逐行 Dykstra 的等价关系，以及完整
+的运行审计协议。
+
+数值实验中，halfspace kernel launch 次数由 $50\,400$ 降至 $12\,600$
+（persistent sweep）与 $1\,260$（CUDA Graph 重放），而目标值、相对 gap 和
+最大违反量与逐行路径在浮点精度内一致，说明上述改动改变的是执行布局而非
+投影语义。在 $n=20$ 的 cut-required 实例上，约束生成按轮次恢复了被松弛
+问题忽略的 downside 行。求解时间在同一实例的重复运行间波动约 $1\%$，
+本文因此不把该量级的求解时间差异作为效率证据，效率结论以与实现无关的
+kernel launch 次数为准。
+
+\noindent\textbf{关键词：} 二次规划；交替方向乘子法；GPU 计算；Dykstra
+投影；投资组合优化；约束生成
+\end{abstract}
+
+\section{引言}
+
+原始问题最大化线性投资收益，并扣除二次风险、路径偏离 $L^1$ 成本和成对
+差分 $L^1$ 成本。其五类约束分别为逐期资产权重界、累计权重界、累计收益
+贡献界、路径/成对 $L^1$ 预算，以及逐资产 downside 风险约束。若把正负部
+变量和 pair difference 变量显式展开，问题的变量数和 pair 变量个数随资产
+数 $n$ 二次增长，而 pair-L1 预算行本身也包含 $O(n^2)$ 个非零元；downside
+行又把这些 pair 变量按资产重新聚合。由此产生的困难不是单纯“变量多”，而是
+稀疏分解子问题与长投影行、顺序 Dykstra 更新和高频 CUDA kernel launch
+之间的耦合。
+
+本文将 \texttt{sol\_constraints.pdf} 的五约束模型作为不可替换的研究对象，
+不把它简化成全局预算 Markowitz 问题，也不声称提出首个 GPU ADMM 求解器。
+OSQP \cite{stellato2020}、cuOSQP \cite{schubiger2020}、ReLU-QP
+\cite{bishop2024}、qpBAMM \cite{lahmann2025}、ProxQP
+\cite{bambade2022}、PIQP \cite{schwan2023} 等工作已经覆盖算子分裂、
+稀疏 QP、稠密 GPU QP 和块结构 ADMM 的主要方向。本文关注的是一个更窄但
+更明确的问题：在不放弃 cuOSQP 稀疏/GPU 实现和原始五约束语义的前提下，
+如何使完整投资组合的结构化稠密行可执行、可追踪，并对真正 binding 的
+downside 约束保持精确。
+
+本文的贡献限定为以下四点：
+
+\begin{enumerate}[leftmargin=2em]
+  \item 给出完整五约束投资组合问题的 lifted QP 等价表示，并逐项证明现有
+        代码的行、变量、目标函数和可行性检查与原始模型一致；
+  \item 设计精确 downside 约束生成流程：只把经完整原始行检查确认违反的
+        行加入下一轮，明确其对偶解释、停止条件和数值容差语义；
+  \item 设计保持 Dykstra row order 和 correction 语义的 persistent
+        halfspace sweep，并用 launch-count 不变量和数值一致性测试区分
+        “执行布局变化”与“近似投影变化”；
+  \item 建立从 Python 模型、FUL8 问题二进制、行元数据、二进制 row plan、
+        CUDA profiling 到运行审计结果的完整可复现链，其复现入口与版本
+        记录见仓库的 \texttt{REPRODUCIBILITY.md}。
+\end{enumerate}
+
+本文不把 inactive-row screening 写成一般 dense-active 加速，不把单 GPU
+执行变化写成多 GPU 算法，也不把当前 CPU 权重空间投影参考写成已完成的
+GPU 投影取代方案。
+
+\section{相关工作}
+
+\subsection{算子分裂与稀疏 QP 求解器}
+
+ADMM 将耦合凸问题拆成两个更容易的近端子问题，并通过 scaled dual variable
+交替更新 \cite{boyd2011,parikh2014}。OSQP 在此基础上采用准正定稀疏 KKT
+系统、缓存分解、Ruiz equilibration、自适应 penalty、residual stopping
+以及 polishing \cite{stellato2020}。对约束 $l\le Ax\le u$，OSQP 的关键
+步骤之一是对 $z=Ax$ 做区间投影
+\begin{equation}
+z^{k+1}=\Pi_{[l,u]}\left(Ax^{k+1}+\rho^{-1}y^k\right),
+\qquad
+y^{k+1}=y^k+\rho\left(Ax^{k+1}-z^{k+1}\right).
+\end{equation}
+当 $A$ 的行结构稀疏且相互独立时，这一投影可以按分量或按行高效完成。
+
+cuOSQP 保留 OSQP 的 ADMM 协议，将 KKT 线性系统交给 GPU PCG，并使用
+Jacobi preconditioner、CSR/CSC SpMV 和 GPU 全局内存管理
+\cite{schubiger2020}。原论文主要解决大规模稀疏 QP，并把统一内存、多 GPU
+和更高效的线性代数实现列为后续方向。它没有给出完整 pair graph 与 downside
+coupling 同时存在时的 row-generation 或结构化投影方案，这正是本文的差异
+边界。
+
+\subsection{稠密、块结构与实时 GPU QP}
+
+ReLU-QP 将 ADMM 迭代重写为 weight-tied ReLU network，在 dense condensed
+MPC 上取得很强的 GPU 性能 \cite{bishop2024}。其作者明确指出方法无法利用
+矩阵稀疏性，且约束数增大时相对稀疏求解器的优势会下降。因此，ReLU-QP
+证明了 dense GPU QP 的潜力，却不能直接替代 cuOSQP 的稀疏/内存优势。
+
+qpBAMM 代表另一种结构优先思路：把 ADMM splitting 改造成
+box-constrained QP 加 linearized-dynamics projection，让 box 子问题可以
+逐元素并行，而 dynamics 部分只保留必要的结构投影
+\cite{lahmann2025}。这类工作说明“选择哪个子问题承担结构化工作”比单纯
+合并 kernel 更重要。其目标结构是 optimal-control block，而本文的困难来自
+complete pair graph 与逐资产 downside 聚合，不能直接照搬。
+
+ProxQP \cite{bambade2022}、PIQP \cite{schwan2023}、QPALM
+\cite{hermans2022} 和 qpSWIFT \cite{pandala2019} 提供了近端、内点、
+增广拉格朗日和实时稀疏 QP 的重要基线。它们对本文的价值主要是统一精度、
+失败状态和 solver-level 指标；它们并不直接消除完整图与 downside 行的
+表示和投影问题。
+
+\subsection{成对 L1、图结构与结构化投影}
+
+Fused lasso \cite{tibshirani2005}、generalized lasso
+\cite{tibshirani2011} 和 total variation \cite{rudin1992} 表明，
+pairwise-difference 惩罚的算法复杂度强烈依赖图结构。路径和树上的
+pairwise-difference 问题可以使用动态规划或排序，而一般图通常需要
+fused-lasso/ADMM 类分解。本文的 pair graph 是完整图，且 downside 行又把
+所有入射边聚合到同一资产，因此不能把现有 graph fused lasso 的路径算法
+直接视为同问题解。
+
+但从这些工作可以提取一个重要的结构原语：对单期权重排序后，完整图上的
+负部 pair 和
+\begin{equation}
+\sum_{j\ne i}\max(w_i-w_j,0)
+\end{equation}
+可以通过排序、前缀和和秩查询在 $O(n\log n)$ 时间评估，而不必逐条扫描
+$O(n^2)$ 个 pair 项。该原语适合做完整 row 诊断和约束生成，但不能自动
+提供带 correction 的精确投影；本文因此把排序-前缀和限定为 row evaluation
+基础，而不是把“快速计算 slack”偷换成“已解决投影”。
+
+\subsection{Active set、约束生成与 screening}
+
+Active-set 方法通过工作集迭代减少需要处理的不等式；safe screening
+\cite{elghaoui2012} 则要求被删除的变量或约束具有严格的可行性/最优性
+证书。两者对本课题的启示是：如果只根据当前 slack 大小跳过行，既不是
+一般有效的 active-set algorithm，也没有安全 screening 的保证。
+
+本文采用更保守的 constraint generation 语义。第零轮求解不含 downside
+行的松弛问题，随后对完整原模型逐行检查，只把
+$\mathrm{slack}<-\tau_{\mathrm{active}}$ 的行加入下一轮。
+如果该行已经满足，则继续检查其他行；只有最终所有原始行都在容差内时才接受
+结果。这样得到的是有明确终止条件的条件精确算法：在精确求解和
+$\tau=0$ 时，终止点满足完整问题；在数值实现中使用 $\tau>0$ 时，它对应
+一个显式的 feasibility tolerance，而不能被表述为无条件消除所有 inactive
+约束。
+
+\subsection{投资组合与多期优化}
+
+Markowitz 均值--方差模型提供了风险收益权衡的基础 \cite{markowitz1952}。
+多期凸交易框架进一步把交易成本、持有成本和滚动窗口决策统一为凸优化问题
+\cite{boyd2017}。本文沿用这些工作对经济指标和交易约束的建模思想，但求解
+对象仍是 \texttt{sol\_constraints.pdf} 中给定的五约束 QP，不把它替换成
+无约束风险预算或纯收益最大化问题。
+
+多期扩展的意义是验证同一求解机制在 $N>1$ 时是否仍保持模型一致性、精度
+和失败可追踪性。求解器时间和组合收益必须分开报告：更快的 QP 求解不能
+自动解释为更好的投资策略，反之亦然。
+
+\subsection{定位差异}
+
+表~\ref{tab:positioning} 总结本文与最近工作的边界。本文不试图覆盖通用 QP
+求解器生态，而是把“完整投资组合的 pair/downside 结构化稠密行”作为固定
+应用层，研究在 cuOSQP ADMM/Dykstra 语义下的可审计扩展。
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.16\linewidth}
+>{\raggedright\arraybackslash}X
+>{\raggedright\arraybackslash}X@{}}
+\toprule
+工作 & 已有能力 & 本文的剩余差异 \\
+\midrule
+cuOSQP & 稀疏 ADMM、GPU PCG、Jacobi & complete graph 与 downside 行的
+约束生成、row metadata 和保序 persistent sweep \\
+ReLU-QP & dense GPU ADMM/MPC & 不以 densify 替代稀疏/内存优势 \\
+qpBAMM & block-structured optimal-control splitting & 目标结构是
+portfolio pair/downside，不是 dynamics block \\
+graph fused lasso & pairwise difference 的图算法 & 从统计近端扩展到
+带 correction 的约束投影/生成 \\
+safe screening & 安全删除变量或约束 & 当前只做条件性 row generation，
+不把 slack 小当作安全 certificate \\
+多期 convex trading & 经济指标和滚动窗口 & 保留五约束 solver
+conformance，并单独报告求解精度与组合指标 \\
+\bottomrule
+\end{tabularx}
+\caption{完整投资组合结构化 QP 的研究定位}
+\label{tab:positioning}
+\end{table}
+
+\section{原始模型与实现一致性}
+
+设资产数为 $n$，时期数为 $N$。对资产 $i$，记跨时期权重向量为
+\begin{equation}
+w_i=(w_{i,1},\ldots,w_{i,N})^\top\succeq0.
+\end{equation}
+路径参考组合为 $v_{i,t}$，downside 参考权重为 $u_{i,t}$，收益系数为
+$r_{i,t}$，风险矩阵为 $A_i\in\mathbb{R}^{N\times N}$ 且
+$A_i\succeq0$。原始问题最大化
+\begin{equation}
+\max_w\;
+ \sum_i\alpha_i^\top w_i
+ -\sum_i w_i^\top A_i w_i
+ -\sum_{i,t}a_{i,t}|w_{i,t}-v_{i,t}|
+ -\sum_{t}\sum_{i<j}b_{ij,t}|w_{i,t}-w_{j,t}|.
+\end{equation}
+
+\subsection{五类约束}
+
+约束 (1) 为逐期权重界：
+\begin{equation}
+\ell^{(1)}_{i,t}\le w_{i,t}\le u^{(1)}_{i,t}.
+\end{equation}
+
+约束 (2) 为每项资产跨时期的累计权重界：
+\begin{equation}
+\ell^{(2)}_i
+\le \sum_{t=1}^N w_{i,t}
+\le u^{(2)}_i.
+\end{equation}
+该约束不能被替换成所有资产、所有时期的全局权重和约束；这一点在多期实验
+中尤其重要，因为全局预算若错误地保持为单期量级，会与 (2) 直接冲突。
+
+约束 (3) 为累计收益贡献界：
+\begin{equation}
+\ell^{(3)}_i
+\le \sum_{t=1}^N r_{i,t}w_{i,t}
+\le u^{(3)}_i.
+\end{equation}
+实现中 $\alpha_{i,t}$ 与 $r_{i,t}$ 是两个独立系数，不能把约束 (3) 的
+收益向量混入目标线性项。
+
+约束 (4) 包括 path-deviation 和 pair-deviation 两个 $L^1$ 预算：
+\begin{equation}
+\sum_{i,t}a^L_{i,t}|w_{i,t}-v_{i,t}|\le T_{\mathrm{path}},
+\qquad
+\sum_{t}\sum_{i<j}b^L_{ij,t}|w_{i,t}-w_{j,t}|
+\le T_{\mathrm{pair}}.
+\end{equation}
+
+约束 (5) 为逐资产、逐时期的 downside 风险行：
+\begin{equation}
+a^D_{i,t}\,\mathrm{neg}(w_{i,t}-u_{i,t})
++\sum_{j\neq i}a^D_{ij,t}\,\mathrm{neg}(w_{j,t}-w_{i,t})
+\le S_{i,t},
+\qquad
+\mathrm{neg}(x)=\max(-x,0).
+\end{equation}
+由于 $\mathrm{neg}(w_{j,t}-w_{i,t})=\max(w_{i,t}-w_{j,t},0)$，
+主体资产的权重相对其他资产越低，该资产在 downside 行中的 pair contribution
+越大。
+
+\subsection{Lifted QP 等价形式}
+
+路径和成对 $L^1$ 项通过非负正负部变量精确分解：
+\begin{align}
+s^+_{i,t}-s^-_{i,t} &= w_{i,t}-v_{i,t}, &
+q^+_{ij,t}-q^-_{ij,t} &= w_{i,t}-w_{j,t},\\
+ s^+_{i,t},s^-_{i,t} &\ge 0, &
+q^+_{ij,t},q^-_{ij,t} &\ge 0.
+\end{align}
+定义 lifted variable
+\begin{equation}
+x=
+\begin{bmatrix}
+w & s^+ & s^- & q^+ & q^-
+\end{bmatrix}^{\top},
+\end{equation}
+并把等式分解写为 $E_1x=e_1$、$E_2x=e_2$。原问题等价于
+\begin{equation}
+\min_x\;\frac12 x^\top P x+q^\top x
+\quad\text{s.t.}\quad
+l\le Ax\le u,
+\end{equation}
+其中 $P$ 只对资产权重块赋予二次风险，$q$ 同时包含目标线性项和
+$L^1$ 辅助变量的非负线性成本。所有辅助变量非负，原目标值通过只提取
+$w$ 块的 \texttt{original\_objective} 重新计算，而可行性通过只提取原始
+$A,l,u$ 的逐行检查重新验证。
+
+需要单独声明一处近似：导出给求解器的二次矩阵不是上面的 $P$，而是
+\begin{equation}
+P_{\mathrm{export}}=I+\tau P,
+\end{equation}
+其中额外加入的单位阵系数来自 ADMM 的近端项 $\|x-x^k\|^2/2$，属于算法
+本身；但代码在构造原始 $P$ 时还额外加入了一个固定的对角正则
+$10^{-8}I$。该项不来自任何模型约束，作用是避免辅助变量块出现零曲率。
+因此本实现求解的是原问题的一个 $O(10^{-8})$ 扰动版本，而不是严格等价
+形式。对当前报告的实例，该扰动远小于精度门限和实测 gap，不影响任何
+结论；但“等价”一词只在忽略该正则的意义上成立，正式文字不做更强的
+声明。
+
+\subsection{结构化稠密性}
+
+设每期 pair 数为
+\begin{equation}
+P=\frac{n(n-1)}2.
+\end{equation}
+每期 pair-deviation 预算行包含 $2P=n(n-1)$ 个正负部非零元；每个 downside
+行包含 $n-1$ 个 pair 非零元以及一个 reference-negativity 非零元，共
+约 $n$ 个非零元。完整问题因而具有以下结构：
+
+\begin{itemize}[leftmargin=2em]
+  \item 二次目标中只有 $w$ 块是稀疏的、可能带时间相关；
+  \item pair 等式和变量数随 $n^2N$ 增长；
+  \item pair-L1 预算行虽然只有一行，但其非零元数为 $O(n^2N)$；
+  \item downside 约束共有 $nN$ 行，每行重新聚合一部分 pair 变量；
+  \item 逐行 Dykstra 每轮需要处理 $O(nN)$ 个 row，并可能产生 $O(nN)$
+        个 CUDA kernel launch。
+\end{itemize}
+
+因此，把整个 $A$ 简单视为普通稀疏矩阵会掩盖一个事实：局部非零元虽稀疏，
+行工作却呈高质量结构化密集。后续 profiling、约束生成和 persistent sweep
+都是围绕这个问题定义的。
+
+\section{ADMM、OSQP 与 Dykstra 算法基础}
+
+\subsection{ADMM splitting}
+
+一般形式的复合凸问题
+\begin{equation}
+\min_{x,z}\;f(x)+g(z)\quad\text{s.t.}\quad Ax+Bz=c
+\end{equation}
+可由 scaled ADMM 更新
+\begin{align}
+x^{k+1}&=\arg\min_x\;f(x)+\frac{\rho}{2}\|Ax+Bz^k-c+\bar u^k\|_2^2,\\
+z^{k+1}&=\arg\min_z\;g(z)+\frac{\rho}{2}\|Ax^{k+1}+Bz-c+\bar u^k\|_2^2,\\
+\bar u^{k+1}&=\bar u^k+Ax^{k+1}+Bz^{k+1}-c
+\end{align}
+求解 \cite{boyd2011,parikh2014}。ADMM 的核心工程问题是：每次 $x$-update
+是否足够容易，以及 $z$-projection 是否能够利用约束结构。对本文问题，
+二次风险块和等式分解适合 PCG/闭式投影；真正的瓶颈落在结构化 halfspace
+row 的顺序 Dykstra updates。
+
+\subsection{OSQP 的稀疏 KKT 视角}
+
+OSQP 将
+\begin{equation}
+\min_x \frac12 x^\top P x+q^\top x
+\quad\text{s.t.}\quad l\le Ax\le u
+\end{equation}
+写成
+\begin{equation}
+\min_{x,z}\;\frac12 x^\top P x+q^\top x+
+\mathcal{I}_{[l,u]}(z)
+\quad\text{s.t.}\quad Ax=z,
+\end{equation}
+并交替求解 $x$-KKT 系统和 interval projection。若采用缩放形式，$x$-update
+的核心线性系统可以写成
+\begin{equation}
+(P+\rho A^\top A)x=r_{\mathrm{rhs}},
+\end{equation}
+其中 $r_{\mathrm{rhs}}$ 汇集 $q$、$z^k$ 和 scaled dual variable。
+OSQP 通过缓存稀疏分解和 scaling 保持每次迭代的低成本
+\cite{stellato2020}。
+
+\subsection{cuOSQP 的 GPU 改动}
+
+cuOSQP 将 $P,A$ 和 iterates 放在 GPU 全局内存，用 PCG 近似线性系统，
+并使用 Jacobi preconditioner、CSR SpMV、segmented reduction 和自适应
+penalty。它没有改变 OSQP 的 ADMM 数学，而是把稀疏线性代数迁移到 GPU
+\cite{schubiger2020}。
+
+本文的扩展因此必须回答一个问题：当 $A$ 的 row work 变成结构化稠密时，
+仅优化 SpMV 和 PCG 是否足够？profiling 给出的答案是否定的。pair-L1 行
+和 downside rows 仍需要逐行投影；若每行一个 kernel，launch 与顺序依赖
+会成为主要成本。
+
+\subsection{Dykstra 顺序投影}
+
+对于有限个闭凸集 $C_j$，Dykstra 维护每个集合的 correction $p_j$：
+\begin{align}
+y_j^k &= z_j^k+p_j^k,\\
+z_{j+1}^k &= \Pi_{C_j}(y_j^k),\\
+p_j^{k+1} &= y_j^k-z_{j+1}^k.
+\end{align}
+其中 $\Pi_{C_j}$ 是到 $C_j$ 的欧氏投影。与 Jacobi/POCS 不同，Dykstra
+按固定顺序更新，并把上一次投影留下的 correction 继续传给下一次；因此
+row order 和 $p_j$ 都是算法语义的一部分。
+
+对本项目的每个 halfspace
+\begin{equation}
+C_j=\{x:g_j^\top x\le h_j\},
+\end{equation}
+投影系数为
+\begin{equation}
+\alpha_j=
+\max\left(0,\frac{g_j^\top(z+p_j)-h_j}{\|g_j\|_2^2}\right),
+\qquad
+z^+=z+p_j-\alpha_jg_j.
+\end{equation}
+若 $\alpha_j=0$ 但 $p_j\neq0$，直接跳过该 row 仍可能改变后续 correction；
+因此不能把“当前 slack 非负”简单等同于“可以安全删除 row”。
+
+\subsection{约束生成的条件精确性}
+
+设完整 downside 行集合为 $\mathcal D$，第 $k$ 轮 active set 为
+$\mathcal A_k\subseteq\mathcal D$。求解松弛问题后获得 $z_k$，并对所有
+原始行计算 $s_i(z_k)=S_i-F_i(z_k)$。若某行满足
+\begin{equation}
+s_i(z_k)<-\tau_{\mathrm{active}},
+\end{equation}
+则把它加入下一轮。若最终轮满足
+\begin{equation}
+\min_{i\in\mathcal D}s_i(z^\star)\ge-\tau_{\mathrm{active}},
+\end{equation}
+则 $z^\star$ 在显式容差下可行；在精确求解且
+$\tau_{\mathrm{active}}=0$ 时，它满足完整问题。若达到最大轮数时仍有
+违反行，运行必须失败，不能把不完整结果解释为近似精确解。
+
+\section{结构化 cuOSQP 扩展}
+
+\subsection{排序-前缀和 row evaluation}
+
+完整 downside 行的 pair contribution 为
+\begin{equation}
+G_i(w_t)=\sum_{j\ne i}\max(w_{i,t}-w_{j,t},0).
+\end{equation}
+若将同一时期的权重排序为
+\begin{equation}
+w_{(1),t}\le w_{(2),t}\le\cdots\le w_{(n),t},
+\end{equation}
+并维护前缀和
+\begin{equation}
+\Pi_{r,t}=\sum_{k=1}^{r}w_{(k),t},
+\end{equation}
+则资产 $i$ 的秩为 $r_i$ 时
+\begin{equation}
+G_i(w_t)=r_iw_{i,t}-\Pi_{r_i,t}.
+\end{equation}
+因此，在 $O(n\log n)$ 排序和 $O(n)$ 前缀和后，全部 downside 行可以在
+$O(n)$ 个查询内完成评估，而不是逐条重新扫描 $O(n^2)$ 个 pair 非零元。
+
+该原语当前用于完整 row 检查、结构化 slack 评估和后续投影研究。它只加速
+row evaluation，不自动提供带 correction 的欧氏投影；要把两者连接起来，
+仍需证明排序变化下的 active-set/strict-tie 更新和 correction 存储规则。
+本文明确不把“能够快速计算 slack”表述为“已经实现快速精确投影”。
+
+\subsection{精确 downside 行约束生成}
+
+第一轮先忽略 downside 约束，求解不含这些行的松弛问题。每轮结束后检查全部
+原始 downside 行，只把经完整行检查确认违反的行加入下一轮。求解在以下任一
+条件成立时停止：
+
+\begin{itemize}[leftmargin=2em]
+  \item 所有原始 downside 行满足容差；
+  \item 没有新的违反行可以加入；
+  \item 达到最大轮数；
+  \item 精度、行映射、profiling 记录或错误状态检查失败。
+\end{itemize}
+
+令 $\mathcal A_k$ 为第 $k$ 轮的 active downside 行集合，
+$z_{k+1}$ 为该轮解，则下一轮集合为
+\begin{equation}
+\mathcal A_{k+1}
+=
+\mathcal A_k
+\cup
+\left\{
+i:\; S_i-F_i(z_{k+1})<-\tau_{\mathrm{active}}
+\right\},
+\end{equation}
+其中 $F_i$ 是约束 (5) 左端。仅 near-active 的行不会被加入。
+
+每轮还会做一次独立的行分类交叉检查：solver 进程打开只读的 screening
+kernel（由环境变量 \texttt{FULL5\_SCREEN} 控制），对导出投影集重新计算
+每行 slack 并打印 \texttt{[screen]} 记录；Python 侧用同一容差对同一个
+解和同一份导出矩阵重算，逐项比较导出行数、\texttt{violated}、
+\texttt{active}、\texttt{near\_active}、\texttt{inactive} 五个计数。两侧的
+\texttt{active} 都定义为 $|\mathrm{slack}|\le\tau_{\mathrm{active}}$，
+\texttt{near\_active} 都定义为 $\mathrm{slack}\le\tau_{\mathrm{active}}$，
+\texttt{violated}/\texttt{active}/\texttt{inactive} 构成对导出行的一个划分。
+任一计数不一致、或 screening 记录缺失，本轮直接判失败。该过程是
+精确约束生成，不被解释为一般情况下 inactive 行永远不重要。
+
+约束生成的思想与 cutting-plane/outer approximation 相近，但这里不是
+修改目标函数，而是逐步恢复原始不可行切割。其关键审计量包括：
+\begin{itemize}[leftmargin=2em]
+  \item \texttt{violated}：当前 slack 严格小于
+        $-\tau_{\mathrm{active}}$；
+  \item \texttt{active}：slack 处于零附近，但不能仅凭此删除 correction；
+  \item \texttt{near\_active}：用于诊断接近 binding 的行；
+  \item \texttt{inactive}：在当前容差下没有违反证据的行。
+\end{itemize}
+这些类别必须分开，不能用单一“active”字段替代。
+
+\subsection{行元数据与二进制 row plan 接口}
+
+Python 与 CUDA 之间的接口记录原始 G 行编号、导出 G 行编号、canonical
+行组、每行非零元数量、active-row 过滤结果，以及机器可读的二进制
+row plan。由此，每轮 active-set 决策、导出的投影集和 CUDA 实际读取的行
+都可以相互对应，避免仅凭日志人工判断。
+
+FUL8 问题文件包含 $P$、$q$、$A$ 的 CSR 表示、上下界、初始点以及每个
+halfspace 的 $g_j,h_j,\|g_j\|^2$。sidecar 元数据进一步记录：
+\begin{equation}
+\text{original G row}\leftrightarrow\text{exported G row}
+\leftrightarrow\text{canonical row group}
+\leftrightarrow\text{row nnz}.
+\end{equation}
+二进制 row plan 则把相同信息整理成 CUDA 可以直接读取的固定宽度记录，
+避免 CUDA 端依赖 JSON parser。运行时把审计量 \texttt{nh\_used} 与
+\texttt{halfspace\_kernel\_launches} 写入 profiling 记录，
+确保每轮使用的投影集能够被核对。
+
+这里必须把该接口的作用范围写准确：当前 CUDA 端只把 row plan 用于
+\textbf{校验与归属}——核对 plan 的 \texttt{row\_count} 与导出 halfspace
+数一致，并据此为每个导出行恢复 canonical row group（用于 profiling 的
+阶段归因）。它\textbf{不是}一个已被 CUDA 执行的调度计划：投影仍然是
+逐行循环，plan 里的 \texttt{max\_rows\_per\_batch} 目前只是被读取和打印，
+不驱动任何 row-batch 或 persistent 执行。把 row plan 理解为“执行计划”
+会高估当前实现的完成度，因此本文只声称它是可校验的接口元数据。
+
+\subsection{保序 persistent halfspace sweep}
+
+基线 CUDA Dykstra 实现为每个 halfspace 启动一次核函数。persistent 版本
+把同一行顺序放进一个 block、一个核函数中执行，但保留原投影公式和 correction
+状态，因此只改变执行布局，不改变顺序 Dykstra 语义。对行 $j$，两条路径均
+执行
+\begin{align}
+y &= z+p_j, &
+\alpha_j &= \max\left(0,\frac{g_j^\top y-h_j}{\|g_j\|^2}\right),\\
+z &\leftarrow y-\alpha_j g_j, &
+p_j &\leftarrow y-z.
+\end{align}
+
+正式 persistent 运行必须满足
+\begin{equation}
+\texttt{halfspace\_kernel\_launches}=\texttt{sweeps}.
+\end{equation}
+若该条件不成立，说明环境变量未生效、CUDA 路径回退或 profiling 输出不完整，
+本轮结果不得进入性能比较。
+
+与直接把多个 halfspace 并发投影成 Jacobi/POCS 不同，persistent 版本
+只把 launch boundary 从 host loop 移到一个 block 内部。每个 row 的
+projection 完成后，才进入 next row；因此 correction
+$p_j$ 的使用顺序与逐 launch 版本一致。实际 GPU 浮点归约可能与 host
+版本采用不同的线程数或累加顺序，所以实现测试采用数值容差和行级结果对照，
+而不把“数学语义相同”错误表述为“二进制逐位相同”。
+
+\subsection{一个持久 block 的复杂度边界}
+
+若每轮有 $R=\texttt{nh\_used}$ 个 halfspace row，逐 launch 路径的
+halfspace kernel 数为
+\begin{equation}
+L_{\mathrm{seq}}=S\cdot R,
+\end{equation}
+其中 $S$ 为 Dykstra sweep 数；persistent 路径为
+\begin{equation}
+L_{\mathrm{persistent}}=S.
+\end{equation}
+因此它直接消除了 row 数带来的 host launch 次数，但不改变 row 间顺序
+依赖，也不减少 row 内部非零元的总扫描量。persistent 是一个
+launch-bound 优化，是否真正降低实际运行时间必须通过同一实例的 profiling
+判断。
+
+\subsection{权重空间 downside 投影参考}
+
+本文还推导了约束 (5) 的权重空间精确投影。对单期、均匀 pair 系数
+$c_{ij}=c_{\mathrm{pair}}$ 的实现参考形式为
+\begin{equation}
+c_{\mathrm{pair}}\sum_{j\neq i}\max(w_i-w_j,0)
++c_{\mathrm{ref}}\max(u_i-w_i,0)
+\le S_i.
+\end{equation}
+原始模型允许逐 pair 系数 $a^D_{ij,t}$；当前参考实现尚未覆盖该非均匀
+系数版本。
+参考实现覆盖 reference 项的 active/inactive/boundary 状态，以及 pair 项的
+strict-active、tie 和 remaining 状态；顺序 Dykstra 参考实现进一步覆盖多个
+downside 集的 correction 更新。该实现当前是 $O(n^2)$ CPU 数学参考与后续
+splitting 候选，不属于本文当前的 CUDA 性能贡献。
+
+该参考的作用是验证：如果未来把 lifted $q$ row 改写为直接在权重空间上投影，
+必须覆盖哪些边界状态，而不是把所有 pair 项当成独立线性不等式。它也是
+persistent path 在数学上与 Jacobi/POCS 区分开来的对照基准。
+
+\section{正确性与不变量}
+
+\subsection{约束生成的条件精确性}
+
+设 $C$ 为完整原问题的可行集，$C_k$ 为第 $k$ 轮仅包含 active downside
+rows 的松弛可行集，必然有 $C\subseteq C_k$。
+
+\begin{itemize}[leftmargin=2em]
+  \item 若 $z_k\in C$，则 $z_k$ 同时是松弛问题的可行点；因此松弛最优值
+        是完整问题最优值的一个 bound，而 $z_k$ 可作为完整模型候选解。
+  \item 若 $z_k\notin C$，则至少有一个原始 downside row 被违反；把它加入
+        active set 后，$C_{k+1}\subseteq C_k$，松弛最优值不会下降。
+  \item 若有限轮内不再新增行，并且完整行诊断全部通过，则算法终止在完整
+        可行解；若达到上限仍有违反行，则运行拒绝结果。
+\end{itemize}
+
+因此，约束生成的正确性结论是条件性的、可审计的：它不声称所有实例都能在
+固定轮数内删去多数行，也不把 \texttt{inactive} 当作无需 correction 的
+证明。
+
+\subsection{row projection lemma}
+
+对于单个闭半空间
+\begin{equation}
+C=\{x:g^\top x\le h\},
+\end{equation}
+给定 $z$ 和 correction $p$，到该集合的欧氏投影为
+\begin{equation}
+\Pi_C(z+p)=z+p-
+\frac{\max(0,g^\top(z+p)-h)}{\|g\|_2^2}g.
+\end{equation}
+该 lemma 与 CUDA 中 halfspace kernel、CPU reference 和 row-batch
+simulator 使用相同公式；测试覆盖 strict violation、boundary 和 random
+KKT condition。
+
+\subsection{persistent invariant}
+
+persistent sweep 只改变执行边界，不改变以下不变量：
+\begin{enumerate}[leftmargin=2em]
+  \item row order 与 sequential path 完全一致；
+  \item 每个 row 只读取上一个 row 完成后的 $z$；
+  \item correction $p_j$ 仅在 row $j$ 中被更新；
+  \item 每个 row 的投影系数使用相同的 $g_j,h_j,\|g_j\|^2$；
+  \item 未导出的 row 不被 CUDA 读取或更新；
+  \item 最终可行性、gap 和原始目标值由 Python host 重新计算。
+\end{enumerate}
+这些不变量由单元测试、profiling 解析和逐轮一致性检查共同验证。若未来改用
+Jacobi、POCS、采样 projection 或修正 row 跳过策略，必须新增算法标识和
+独立误差审计，不能沿用本文的 exact persistent 结论。
+
+\section{数值实验}
+
+本章报告在单台 GPU 服务器上完成的数值实验。所有表格中的时间均为单次
+运行实测值，其可分辨精度在 \ref{sec:metrics} 节说明；效率结论以与实现
+无关的 kernel launch 次数为准。每次运行使用的代码版本、命令、结果哈希和
+审计报告记录在仓库的 \texttt{REPRODUCIBILITY.md} 中。
+
+\subsection{实验环境与实现配置}
+\label{sec:env}
+
+实验在 Linux 服务器上完成，硬件为 NVIDIA GeForce RTX 4090（24\,GB 显存，
+计算能力 8.9），主机为多用户共享的计算节点。软件栈为 CUDA 12.2.91、
+MOSEK 11.2.4 与 Python 3.10.21。CUDA 求解器分别以单精度（GPU 变体）和
+双精度（double 变体）编译，本章全部结果取自双精度变体；线性系统由
+GPU 上的预条件共轭梯度法求解，终止准则为原始/对偶残差与可行性的组合
+判据。参考解由 MOSEK 在同一实例上求解得到，用于计算相对目标 gap。
+
+\subsection{测试实例与数据生成协议}
+\label{sec:instances}
+
+测试实例的收益数据由 Fama--French 五因子模型合成，生成脚本为仓库中的
+\texttt{portfolio/utils/gen\_ff1000.py}。该脚本读取月度因子收益文件，
+取其中最近 240 个月作为采样窗口，再按固定随机种子抽样 1000 个资产的
+因子暴露、特质波动率与线性收益系数，逐资产合成月度收益。求解器侧不
+直接使用样本协方差，而是按 \texttt{build\_full5} 的文档化约定取对角
+风险矩阵 $A_i=\mathrm{var}(r_i)\,I$，即只保留每个资产的收益方差。
+
+本章使用三类实例，参数汇总于表~\ref{tab:instances}。所有实例均由
+\texttt{sol\_constraints.pdf} 的五类约束构造，不做模型替换。
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+用途 & $n$ & $N$ & 全局权重上界 & 说明 \\
+\midrule
+结构化行执行对照 & 1000 & 1 & $0.80$ & 单期，配对比较两种 halfspace 执行方式 \\
+多期一致性 & 100 & 1, 3 & $0.90$ / $2.70$ & 上界按 $B_N=NB$ 缩放 \\
+binding 约束生成 & 20 & 1, 3 & $16.0$ / $48.0$ & MOSEK 扫描选出的 cut-required 实例 \\
+\bottomrule
+\end{tabular}
+\caption{测试实例参数。$n$ 为资产数，$N$ 为时期数；$N=3$ 时全局权重与
+预算按时期数缩放，避免与逐资产累计权重约束冲突。}
+\label{tab:instances}
+\end{table}
+
+\subsection{评价指标与测量协议}
+\label{sec:metrics}
+
+每个实例报告四类量：
+
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{执行代价}：halfspace kernel 的启动（或图重放）次数。该量
+        由计数器直接记录，是确定性整数，不受机器负载影响；
+  \item \textbf{求解时间}：solver 进程 wall time，以及 GPU profiling 给出
+        的阶段分解；
+  \item \textbf{精度}：相对 MOSEK 的目标 gap、原始模型最大约束违反量，以及
+        容差 $10^{-5}$ 下的违反行数；
+  \item \textbf{算法状态}：每轮导出的 halfspace 数、新增 downside 行数与
+        停止原因。
+\end{itemize}
+
+求解时间在本实验条件下只能给出有限精度。同一实例的重复运行显示，
+solver 进程时间的批间波动在 $1\%$ 量级；此外计算节点为多用户共享节点，
+同一批次内与本次改动无关的量（MOSEK 参考解时间、问题导出时间）也会
+同向变化。因此本文不把 $1\%$ 量级的求解时间差异解释为效率差异，效率
+结论只建立在 kernel launch 次数与数值一致性上。
+
+为区分“执行布局改变”与“近似投影”，每条执行路径都附带一项可检查的
+不变量：逐行路径的 launch 次数应等于 $\text{sweeps}\times\texttt{nh\_used}$，
+persistent 路径应等于 $\text{sweeps}$，CUDA Graph 路径的 replay 次数乘以
+每个 replay 覆盖的 sweep 数应等于 $\text{sweeps}$。表~\ref{tab:persistent}
+与表~\ref{tab:graph} 中报告的计数均满足对应不变量。
+
+\subsection{结构化行执行的 launch 次数对照}
+\label{sec:launch}
+
+表~\ref{tab:persistent} 给出 $n=1000$、$N=1$ 实例上逐行投影与 persistent
+sweep 的对照，图~\ref{fig:launch} 给出同一数据的图形表示。
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+指标 & 逐行 launch & persistent sweep \\
+\midrule
+halfspace kernel launches & 50\,400 & 12\,600 \\
+launches / sweeps & 4 & 1 \\
+solver 进程时间 (s) & 28.189 & 28.484 \\
+求解器 wall time（profiling, s） & 27.751 & 27.806 \\
+目标值 & $-0.70000926299394$ & $-0.70000926299392$ \\
+相对 MOSEK gap & $1.33270\times10^{-5}$ & $1.33270\times10^{-5}$ \\
+最大违反量 & $2.66434\times10^{-8}$ & $2.66434\times10^{-8}$ \\
+导出的 downside 行数 & 0 & 0 \\
+容差内 near-active downside 行数 & 1000 & 1000 \\
+违反的 downside 行数 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{$n=1000$、$N=1$ 实例上两种 halfspace 执行方式的对照。两种方式的
+目标值、gap、最大违反量与 sweep 数在浮点精度内一致，说明 persistent
+改动改变的是执行布局而非投影语义。}
+\label{tab:persistent}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/fig_launch_count}
+\caption{halfspace kernel 启动次数。左侧为线性坐标，右侧为对数坐标：
+逐行 launch 为 $50\,400$ 次，persistent sweep 为 $12\,600$ 次，
+CUDA Graph 重放为 $1\,260$ 次。}
+\label{fig:launch}
+\end{figure}
+
+三点需要同时说明。第一，launch 不变量成立：逐行路径为
+$12\,600\times4=50\,400$ 次，persistent 路径为 $12\,600$ 次，两者都符合
+各自路径的定义，说明两侧确实运行了不同的实现，而不是环境变量回退。
+第二，两条路径的目标值、相对 gap 与最大违反量在浮点精度内一致，说明
+persistent sweep 没有用近似投影替换顺序 Dykstra 更新。第三，本实例的
+求解时间在两条路径间没有可分辨差异，与 \ref{sec:metrics} 节给出的测量
+精度一致；该实例的成本并非由 launch 次数主导，原因见下节。
+
+\subsection{阶段时间分解}
+\label{sec:phases}
+
+图~\ref{fig:phase} 给出同一实例的阶段时间分解。逐行路径中，pair-$L^1$
+预算行耗时 $16.68$ s、可行性检查 $8.34$ s，两者合计占 sweep stream 时间
+的绝大部分；其余阶段（等值约束、盒投影、路径 $L^1$、downside 行、
+非负投影）都在 $2$ s 以内。persistent 路径把上述逐行阶段合并为整段
+sweep 计时，其总时间为 $16.88$ s，与逐行路径的对应项
+$16.68+0.11+0.15=16.94$ s 相当，而其余阶段时间不变。
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/fig_phase_time}
+\caption{$n=1000$、$N=1$ 实例的阶段时间分解。两种执行方式把同一份工作
+计入不同的计时器：persistent 后端用一个整段 sweep 计时器取代逐行阶段
+计时器。图例中的总数分别为 $27.60$ s 与 $25.66$ s，后者差额来自
+persistent 后端未单独计时的路径 $L^1$ 与 pair $L^1$ 阶段。}
+\label{fig:phase}
+\end{figure}
+
+该分解解释了为什么减少 launch 次数没有转化为时间收益：本实例的
+sweep stream 时间为 $27.60$ s 与 $27.66$ s，其中单个长 pair 行就占用
+$16.68$ s。合并 launch 边界只消除了主机侧的启动开销，而该实例的时间
+集中在长行的非零元扫描上。因此下一阶段的优化目标应是结构化长行的
+并行化或权重空间投影，而不是继续合并 launch。
+
+\subsection{约束生成：真正 binding 的实例}
+\label{sec:binding}
+
+$n=1000$ 实例上 downside 行在容差内没有违反（表~\ref{tab:persistent}），
+该情形只验证了约束生成在 inactive 行上的行为。为检验 downside 行真正
+起作用时的闭环，先用 MOSEK 扫描 8 个候选实例，全部被判为 cut-required，
+即去掉 downside 行会改变最优解；表~\ref{tab:binding} 给出选中实例的
+逐轮结果。
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+指标 & $N=1$ & $N=3$ \\
+\midrule
+完整 halfspaces & 24 & 148 \\
+第 0 轮导出 halfspaces & 4 & 88 \\
+第 0 轮新增 downside 行 & 8 & 24 \\
+第 1 轮导出 halfspaces & 12 & 112 \\
+第 1 轮违反行数 & 0 & 0 \\
+最终新增 downside 行数 & 8 & 24 \\
+solver 进程时间 (s) & 21.632 & 78.378 \\
+MOSEK 目标值 & $-1.174697684$ & $-3.524093055$ \\
+目标值 & $-1.174698527$ & $-3.524095580$ \\
+相对 gap & $7.1688\times10^{-7}$ & $7.1655\times10^{-7}$ \\
+最大违反量 & $3.06021\times10^{-8}$ & $3.06021\times10^{-8}$ \\
+\bottomrule
+\end{tabular}
+\caption{$n=20$ 的 cut-required 实例上的逐轮约束生成结果。cut fraction
+为 $0.4$，即去掉 downside 行会改变最优解；第 0 轮只导出基础行，完整行
+检查发现违反后把对应 downside 行加入下一轮。}
+\label{tab:binding}
+\end{table}
+
+两个实例在第 0 轮分别只导出 $4$ / $88$ 条基础行，完整行检查发现
+$8$ / $24$ 条违反的 downside 行；把这些行加入 active set 后重解，
+第 1 轮的违反行数降为 $0$、停止原因为收敛，且没有新行需要加入。这说明
+约束生成在真正 binding 的实例上完成了“完整检查 $\to$ 加入行 $\to$
+重解 $\to$ 无新违反”的闭环，而不再只是 inactive 行被跳过的退化情形。
+
+该实验同时确定了一个数值实现约束：求解器内部可行性容差必须严格小于
+验收门限，否则 $1.02\times10^{-7}$ 对 $1\times10^{-7}$ 这类边界舍入会
+同时出现在“求解器已收敛”和“验收未通过”两侧。当前实现把内部容差设为
+$3\times10^{-8}$、验收门限保持 $1\times10^{-7}$，并把最终成功标志与
+进程退出码绑定到验收结果，因此该边界不再被静默接受。表中 $N=1$ 与
+$N=3$ 的最大违反量均为 $3.06\times10^{-8}$，约为验收门限的 $31\%$。
+
+\subsection{多期模型一致性}
+\label{sec:multiperiod}
+
+表~\ref{tab:multiperiod} 给出 $n=100$ 实例在 $N=1$ 与 $N=3$ 下的结果。
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+指标 & $N=1$ & $N=3$ \\
+\midrule
+导出 halfspaces / 完整 halfspaces & 4 / 104 & 408 / 708 \\
+solver 进程时间 (s) & 0.501 & 3.520 \\
+目标值 & $-0.849949503909$ & $-2.549848511726$ \\
+MOSEK 目标值 & $-0.849949389233$ & $-2.549848282961$ \\
+相对 gap & $1.1468\times10^{-7}$ & $8.9717\times10^{-8}$ \\
+最大违反量 & $2.30044\times10^{-9}$ & $2.30044\times10^{-9}$ \\
+新增 downside 行数 & 0 & 0 \\
+容差内 near-active downside 行数 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{$n=100$ 实例在单期与三期模型下的结果。两档都通过统一的精度
+门禁，但都不需要导出 downside 行，因此本表支持的是多期模型与运行链路
+的一致性，而不是 binding downside 的性能。}
+\label{tab:multiperiod}
+\end{table}
+
+三点说明。第一，$N=3$ 的全局权重上界按 $B_N=NB$ 缩放为 $2.7$，避免与
+逐资产累计权重约束发生人为冲突。第二，$N=3$ 的问题规模与求解时间都显著
+增加，但该实验只有单个随机种子、两个时期档，不能据此推断多期速度或
+经济收益。第三，两档的新增 downside 行数均为 $0$，因此本实验验证的是
+多期模型与运行链路的一致性，而不是 binding downside 的求解性能。
+
+\subsection{CUDA Graph 重放}
+\label{sec:graph}
+
+除单 block persistent sweep 之外，本文还实现了把整段 halfspace sweep
+捕获为 CUDA Graph 并重放的第二条执行路径。表~\ref{tab:graph} 给出同一
+实例上的对照。
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+指标 & 逐行 launch & CUDA Graph 重放 \\
+\midrule
+halfspace launches / graph replays & 50\,400 & 1\,260 \\
+每个 replay 覆盖的 sweep 数 & -- & 10 \\
+solver 进程时间 (s) & 28.964 & 29.211 \\
+求解器 wall time（profiling, s） & 27.805 & 27.361 \\
+目标值 & $-0.70000926299393$ & $-0.70000926299393$ \\
+相对 MOSEK gap & $1.33270\times10^{-5}$ & $1.33270\times10^{-5}$ \\
+最大违反量 & $2.66434\times10^{-8}$ & $2.66434\times10^{-8}$ \\
+\bottomrule
+\end{tabular}
+\caption{$n=1000$、$N=1$ 实例上逐行 launch 与 CUDA Graph 重放的对照。
+$1\,260$ 个 replay 各覆盖 $10$ 个 sweep，对应 $12\,600$ 个 sweep，
+与逐行路径的 sweep 数一致。}
+\label{tab:graph}
+\end{table}
+
+CUDA Graph 把 halfspace 阶段的启动次数从 $50\,400$ 降到 $1\,260$ 次
+重放，但求解时间同样没有可分辨差异。这与 persistent sweep 的结果一致：
+在该实例上启动次数不是主导成本，长 pair 行与每轮可行性检查仍占主要
+时间。因此本文把 persistent sweep 与 CUDA Graph 都报告为“执行布局改变
+被正确实现、但未观察到运行时间收益”，而不是选择性报告两者中更快的一次。
+
+\subsection{主要结果}
+\label{sec:findings}
+
+\begin{enumerate}[leftmargin=2em]
+  \item 完整五约束模型、行元数据、约束生成、persistent sweep 与 CUDA Graph
+        已经形成一致的运行链路：四个实验批次共享同一代码版本与实例参数，
+        数值结果在浮点精度内一致；
+  \item 在 cut-required 实例上，约束生成完成了“发现违反 $\to$ 加入
+        downside 行 $\to$ 重解 $\to$ 违反归零”的闭环，第 1 轮的违反行数
+        由 $8$ / $24$ 降为 $0$；
+  \item persistent sweep 与 CUDA Graph 分别把 halfspace launch 次数降低
+        $4\times$ 与 $40\times$，但在本实验的测量精度内未观察到求解时间
+        差异；该实例的主要成本是长 pair 行；
+  \item 多期 $N=3$ 与单期 $N=1$ 都通过统一精度门禁，但两档都不需要导出
+        downside 行，因此该实验只支持模型与运行链路的一致性。
+\end{enumerate}
+
+\section{局限}
+
+\begin{itemize}[leftmargin=2em]
+  \item inactive-row screening 只提供条件性收益，不构成一般 dense-active
+        问题的加速结论；
+  \item 当前 persistent 与 CUDA Graph 都是单 GPU 执行方式改变，
+        不是多 GPU 并行化；
+  \item $n=1000$ 的 launch 数分别下降 $4\times$ 与 $40\times$，但在本实验
+        条件下没有观察到可分辨的求解时间差异：solver 进程时间的批间波动
+        在 $1\%$ 量级，与两次复测得到的差异同量级。因此本文不声明运行时
+        加速，也不把该量级的差异解释为收益或退化；
+  \item $n=1000$ 主实验的 \texttt{included\_downside=0}，未覆盖
+        binding downside；binding 实验补上了这一点，但规模仅为
+        $n=20$、单个随机种子，不能据此推断大规模 binding 实例的性能；
+  \item 权重空间 downside 投影仍是 CPU 参考，尚未形成可竞争的 CUDA
+        实现；
+  \item Fama--French 校准数据上的实验不能表述为真实交易表现；
+  \item 即使 launch 数下降，也必须单独验证 solver process 或总脚本时间，
+        不能把 launch
+        下降直接等同于运行时加速。
+\end{itemize}
+
+此外，当前方法的主要可证伪问题是：
+\begin{enumerate}[leftmargin=2em]
+  \item persistent sweep 与 CUDA Graph 是否在真实 binding 的大规模实例上
+        减少实际运行时间，而不是只减少 launch 次数；
+  \item constraint generation 在更大规模上的 active row 比例与求解时间；
+        当前 $n=20$ 结果中新增 downside 行占全部 downside 行的
+        $8/20$ 与 $24/60$，即 cut fraction 均为 $0.4$；
+  \item multiperiod $N>1$ 是否保持精度门禁，预算缩放是否不改变模型语义；
+  \item 权重空间精确投影能否在不增加 correction 误差的前提下进入 GPU
+        实现。
+\end{enumerate}
+
+\section{结论}
+
+本文面向 \texttt{sol\_constraints.pdf} 的完整投资组合 QP，保留了 cuOSQP
+的稀疏 ADMM 基础和原始五约束语义，并建立了从 Python 模型、FUL8 二进制、
+行元数据、二进制 row plan、CUDA profiling 到运行审计结果的可复现链。
+约束生成与行元数据使每一轮 active rows 与原始行之间的映射可追踪；
+persistent halfspace sweep 在单个 block 中保持原行顺序与 correction
+语义，并把 $n=1000$ 实例的 halfspace launch 次数从 $50\,400$ 降到
+$12\,600$。
+
+数值结果显示，$n=1000$ 实例的主导阶段仍是 pair-$L^1$ 长行：该行单独
+占用 $16.68$ s，而整段 sweep stream 为 $27.60$ s。persistent sweep 把
+halfspace launch 数降到 $12\,600$，CUDA Graph 进一步降到 $1\,260$ 次
+重放，而目标值、相对 gap 与最大违反量三条路径完全一致。但求解时间在
+本实验条件下没有可分辨差异，因此本文的结论是“launch 合并与图重放都
+实现正确，但未转化为可测的运行时间收益”，而不是声称加速。
+
+约束生成方面，$n=20$ 的 cut-required 实例完成了“完整检查 $\to$ 加入
+downside 行 $\to$ 重解 $\to$ 违反归零”的闭环：第 0 轮发现 $8$ / $24$
+条违反行，第 1 轮的违反行数为 $0$，最终新增 downside 行数为 $8$ / $24$。
+多期 $N=3$ 也通过同一精度门禁，但两档都不需要导出 downside 行，因此
+只支持多期模型与运行链路的一致性。
+
+合理的成果定位是\emph{完整模型 conformance、可审计的结构化执行、
+binding 约束生成与负结果分析}，而不是通用 dense-structured QP 加速器。
+下一阶段应研究结构化长行的并行化或权重空间投影，并在更大规模的
+binding 实例上重新检验 persistent sweep 与 CUDA Graph 的时间边界——
+这需要能控制节点负载的受控计时环境。
+
+\begin{thebibliography}{13}
+
+\bibitem{schubiger2020}
+M. Schubiger, G. Banjac, and J. Lygeros.
+\newblock GPU acceleration of ADMM for large-scale quadratic programming.
+\newblock \textit{Journal of Parallel and Distributed Computing}, 2020.
+\newblock \url{https://doi.org/10.1016/j.jpdc.2020.05.021}
+
+\bibitem{stellato2020}
+T. Stellato, G. Banjac, P. Goulart, A. Bemporad, and S. Boyd.
+\newblock OSQP: an operator splitting solver for quadratic programs.
+\newblock \textit{Mathematical Programming Computation}, 2020.
+\newblock \url{https://doi.org/10.1007/s12532-020-00179-2}
+
+\bibitem{bishop2024}
+A. L. Bishop, J. Z. Zhang, S. Gurumurthy, K. Tracy, and Z. Manchester.
+\newblock ReLU-QP: a GPU-accelerated quadratic programming solver for
+model-predictive control.
+\newblock \textit{IEEE ICRA}, 2024.
+\newblock \url{https://doi.org/10.1109/ICRA57147.2024.10611249}
+
+\bibitem{bambade2022}
+A. Bambade, S. El-Kazdadi, A. Taylor, and J. Carpentier.
+\newblock ProxQP: an efficient and versatile primal-dual solver for
+convex quadratic programming.
+\newblock \textit{Robotics: Science and Systems}, 2022.
+\newblock \url{https://doi.org/10.15607/RSS.2022.XVIII.040}
+
+\bibitem{schwan2023}
+R. Schwan, Y. Jiang, D. Kuhn, and C. N. Jones.
+\newblock PIQP: a proximal interior-point quadratic programming solver.
+\newblock \textit{IEEE CDC}, 2023.
+\newblock \url{https://doi.org/10.1109/CDC49753.2023.10383915}
+
+\bibitem{lahmann2025}
+M. Lahmann, C. Kirches, and M. T. Koehler.
+\newblock qpBAMM: a parallelizable ADMM approach for block-structured
+quadratic programs.
+\newblock Optimization Online, 2025.
+\newblock
+\href{https://optimization-online.org/2025/04/qpbamm-a-parallelizable-admm-approach-for-block-structured-quadratic-programs/}{Optimization Online page}
+
+\bibitem{boyd2011}
+S. Boyd, N. Parikh, E. Chu, B. Peleato, and J. Eckstein.
+\newblock Distributed optimization and statistical learning via the
+alternating direction method of multipliers.
+\newblock \textit{Foundations and Trends in Machine Learning}, 2011.
+\newblock \url{https://doi.org/10.1561/2200000016}
+
+\bibitem{parikh2014}
+N. Parikh and S. Boyd.
+\newblock Proximal algorithms.
+\newblock \textit{Foundations and Trends in Optimization}, 2014.
+\newblock \url{https://doi.org/10.1561/2400000003}
+
+\bibitem{hermans2022}
+B. Hermans, A. Themelis, and P. Patrinos.
+\newblock QPALM: a Newton-type proximal augmented Lagrangian method for
+quadratic programs with bound constraints.
+\newblock \textit{Mathematical Programming Computation}, 2022.
+\newblock \url{https://doi.org/10.1007/s12532-022-00223-3}
+
+\bibitem{pandala2019}
+A. G. Pandala, Y. Ding, and H.-W. Park.
+\newblock qpSWIFT: a real-time sparse quadratic program solver for robotic
+applications.
+\newblock \textit{IEEE Robotics and Automation Letters}, 2019.
+\newblock \url{https://doi.org/10.1109/LRA.2019.2926664}
+
+\bibitem{tibshirani2005}
+R. Tibshirani, M. Saunders, S. Rosset, J. Zhu, and K. Knight.
+\newblock Sparsity and smoothness via the fused lasso.
+\newblock \textit{Journal of the Royal Statistical Society: Series B}, 2005.
+\newblock \url{https://doi.org/10.1111/j.1467-9868.2005.00490.x}
+
+\bibitem{tibshirani2011}
+R. J. Tibshirani and J. Taylor.
+\newblock The solution path of the generalized lasso.
+\newblock \textit{Annals of Statistics}, 2011.
+\newblock \url{https://doi.org/10.1214/11-AOS878}
+
+\bibitem{rudin1992}
+L. I. Rudin, S. Osher, and E. Fatemi.
+\newblock Nonlinear total variation based noise removal algorithms.
+\newblock \textit{Physica D}, 1992.
+\newblock \url{https://doi.org/10.1016/0167-2789(92)90242-F}
+
+\bibitem{elghaoui2012}
+L. El Ghaoui, V. Viallon, and T. Rabbani.
+\newblock Safe feature elimination for the lasso and sparse supervised
+learning.
+\newblock arXiv:1009.4219, 2012.
+\newblock \url{https://arxiv.org/abs/1009.4219}
+
+\bibitem{markowitz1952}
+H. Markowitz.
+\newblock Portfolio selection.
+\newblock \textit{The Journal of Finance}, 1952.
+\newblock \url{https://doi.org/10.1111/j.1540-6261.1952.tb01525.x}
+
+\bibitem{boyd2017}
+S. Boyd, E. Busseti, S. Diamond, R. N. Kahn, K. Koh, P. Nystrup, and
+J. Speth.
+\newblock Multi-period trading via convex optimization.
+\newblock \textit{Foundations and Trends in Optimization}, 2017.
+\newblock \url{https://doi.org/10.1561/2400000023}
+
+\end{thebibliography}
+
+\end{document}
