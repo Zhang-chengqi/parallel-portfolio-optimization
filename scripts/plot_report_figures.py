@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Generate the three result figures used by report_v2.tex.
+"""Generate the three result figures used by report.tex.
 
 Inputs are read from the archived formal run directory (relative to the
 repository root) so the figures can be rebuilt from the same evidence the

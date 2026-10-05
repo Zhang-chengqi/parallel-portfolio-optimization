@@ -17,7 +17,7 @@
 | 工程重构与运行门禁 | 已完成主要入口 | `scripts/run_all.py`、`verify_run.py`、`experiments/registry.py` |
 | 测试 | 已通过 | 全量 Python 回归与 `compileall` |
 | 审计 | 已有本地审计和集群审计器 | `report/result_audit.md`、`scripts/audit_cluster_results.py` |
-| 报告重写 | 已建立中文完整正文并编译 | `report/report_v2.tex`、`report/report_v2.pdf` |
+| 报告重写 | 已建立中文完整正文并编译 | `report/report.tex`、`report/report.pdf` |
 | 集群同步与验证方案 | 当时等待干净提交后执行 | strict manifest、CUDA provenance、binding suite |
 
 ## 2. 本地已证明
@@ -68,7 +68,7 @@ python scripts/run_all.py --profile multiperiod --dry-run
 python scripts/run_all.py --profile graph --dry-run
 python scripts/run_all.py --profile binding --dry-run
 pdflatex -output-directory=report -interaction=nonstopmode \
-  -halt-on-error report/report_v2.tex
+  -halt-on-error report/report.tex
 ```
 
 ## 6. 集群验收

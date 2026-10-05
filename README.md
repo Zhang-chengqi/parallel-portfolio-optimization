@@ -4,7 +4,7 @@
 
 - **cuosqp**：GPU 加速的 ADMM QP 求解器。基于论文 *GPU-accelerated ADMM for Large-scale Quadratic Programming*（Schubiger, Banjac & Lygeros, JPDC 2020）复现并改进，CUDA 代数后端与 PCG 线性系统求解器全部从零编写。
 - **portfolio**：基于 Fama-French 数据的组合优化基准，对比 GPU 求解器与 MOSEK 等求解器的性能。
-- **report**：LaTeX 正文与结果绘图脚本。`report/report_v2.tex` 是当前正式中文正文，`report/report.tex` 仅保留为历史版本；正文源文件已纳入 Git，正文 PDF 与图 PDF 暂不跟踪。克隆后需要先把集群正式运行结果复制到 `results/formal/`，再运行 `scripts/plot_report_figures.py` 生成图，最后用 `xelatex` 编译。
+- **report**：LaTeX 正文与结果绘图脚本。`report/report.tex` 是当前正式中文正文，`report/report.tex` 仅保留为历史版本；正文源文件已纳入 Git，正文 PDF 与图 PDF 暂不跟踪。克隆后需要先把集群正式运行结果复制到 `results/formal/`，再运行 `scripts/plot_report_figures.py` 生成图，最后用 `xelatex` 编译。
 
 ## 仓库结构
 
