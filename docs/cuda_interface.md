@@ -119,7 +119,7 @@ fixed-width struct 读取。
 - 行顺序与 `project_halfspace_kernel` 的 host 循环完全一致；
 - 不采用 Jacobi/POCS，不合并 correction，不改变数学定义；
 - 该路径只减少 host launch 次数，预期收益必须由集群 profiling 验证；
-- 本机没有 CUDA compiler，因此该路径尚未编译或运行验证。
+- 该路径已在集群（CUDA 12.2.91，RTX 4090）编译并运行验证，结果见报告。
 
 正式 runner 现在支持：
 
@@ -208,8 +208,9 @@ block/Jacobi/POCS 近似，必须新增算法标识和单独误差审计。
 - profiler JSON schema；
 - model conformance tests。
 
-当前仍需集群确认：
+当前状态：
 
-1. exported-row group mapping 修正后的 CUDA 编译与运行；
-2. binding suite 多候选回退的实际收敛结果；
-3. CUDA build provenance 和严格 manifest 的 v5 复跑。
+1. exported-row group mapping 修正后的 CUDA 编译与运行已在集群完成；
+2. binding suite 的多候选回退已在 v7 跑通，两个 `(n, N)` 组合都找到
+   cut-required 实例；
+3. CUDA build provenance 与严格 manifest 在 v7 批次中已启用。

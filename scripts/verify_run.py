@@ -21,6 +21,53 @@ from portfolio.provenance import (
 from scripts.run_all import project_fingerprint
 
 
+def summary_gate_errors(run_dir: Path) -> list[str]:
+    """Re-check the per-run gate fields the runner already enforces.
+
+    The runner's exit code is the primary gate, but an independent verifier
+    should re-read the archived summaries so a future regression in the runner
+    cannot silently publish an accuracy, binding or screening failure.
+    """
+    errors: list[str] = []
+    portfolio = run_dir / "portfolio"
+    candidates = sorted(portfolio.glob("full5_constraint_generation_*.json"))
+    binding_dir = portfolio / "binding"
+    if binding_dir.is_dir():
+        candidates += sorted(binding_dir.glob("binding_*.json"))
+    for path in candidates:
+        try:
+            summary = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"cannot read summary {path.name}: {exc}")
+            continue
+        runs = summary.get("runs")
+        if not isinstance(runs, list):
+            continue
+        for index, run in enumerate(runs):
+            if not isinstance(run, dict):
+                continue
+            where = f"{path.name}[{index}]"
+            if run.get("success") is False:
+                errors.append(f"{where}: success=false")
+            if run.get("accuracy_gate_ok") is False:
+                errors.append(f"{where}: accuracy_gate_ok=false")
+            if run.get("binding_gate_ok") is False:
+                errors.append(f"{where}: binding_gate_ok=false")
+            violated = run.get("violated_1e-5")
+            if isinstance(violated, (int, float)) and violated > 0:
+                errors.append(f"{where}: violated_1e-5={violated}")
+            for round_row in run.get("rounds") or []:
+                if not isinstance(round_row, dict):
+                    continue
+                screen = round_row.get("screen_consistency")
+                if isinstance(screen, dict) and screen.get("checked"):
+                    if screen.get("ok") is not True:
+                        errors.append(
+                            f"{where}: screen_consistency not ok"
+                        )
+    return errors
+
+
 def verify_run(
     run_dir: Path,
     required_steps: list[str] | None,
@@ -235,6 +282,7 @@ def verify_run(
                         "graph profile recorded no CUDA Graph replays"
                     )
 
+    errors.extend(summary_gate_errors(run_dir))
     return errors
 
 

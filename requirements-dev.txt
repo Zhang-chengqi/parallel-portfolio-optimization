@@ -1,0 +1,5 @@
+-r requirements.txt
+
+# 测试与静态检查
+pytest>=8
+pyflakes>=3

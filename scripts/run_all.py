@@ -898,6 +898,13 @@ def fingerprint_input_paths() -> list[Path]:
         "cuosqp",
     )
     top_level_files = ("requirements.txt", "pytest.ini", "pyproject.toml")
+    # Report-only helpers read archived summaries and never participate in a
+    # solver run.  Keeping them out of the numeric fingerprint means that
+    # editing a plot (or adding a new report figure) cannot invalidate an
+    # otherwise unchanged experiment snapshot.
+    report_only_paths = {
+        "scripts/plot_report_figures.py",
+    }
     excluded_parts = {
         ".git",
         ".codex",
@@ -927,6 +934,9 @@ def fingerprint_input_paths() -> list[Path]:
 
     selected = []
     for path in sorted(paths, key=lambda item: item.relative_to(PROJECT_ROOT).as_posix()):
+        relative_posix = path.relative_to(PROJECT_ROOT).as_posix()
+        if relative_posix in report_only_paths:
+            continue
         relative_parts = path.relative_to(PROJECT_ROOT).parts
         if any(part in excluded_parts for part in relative_parts):
             continue

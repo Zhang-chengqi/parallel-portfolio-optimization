@@ -4,7 +4,7 @@
 
 - **cuosqp**：GPU 加速的 ADMM QP 求解器。基于论文 *GPU-accelerated ADMM for Large-scale Quadratic Programming*（Schubiger, Banjac & Lygeros, JPDC 2020）复现并改进，CUDA 代数后端与 PCG 线性系统求解器全部从零编写。
 - **portfolio**：基于 Fama-French 数据的组合优化基准，对比 GPU 求解器与 MOSEK 等求解器的性能。
-- **report**：LaTeX 正文、结果绘图脚本与生成图。`report/report_v2.tex` 是当前正式中文正文，`report/report.tex` 仅保留为历史版本；正文目前按 `.gitignore` 规则保留在本地工作区，发布前需单独进行个人信息检查。
+- **report**：LaTeX 正文与结果绘图脚本。`report/report_v2.tex` 是当前正式中文正文，`report/report.tex` 仅保留为历史版本；正文源文件已纳入 Git，正文 PDF 与图 PDF 暂不跟踪，克隆后需先运行 `scripts/plot_report_figures.py` 再用 `xelatex` 编译。
 
 ## 仓库结构
 
@@ -179,10 +179,10 @@ python -m portfolio.benchmarks.full5_multigpu \
 `j > i` 使用 `q_plus(i,j)`，`j < i` 使用 `q_minus(j,i)`。旧 full5
 快照中的 speedup、box 合并收益和 `n=750` 结论不再作为当前源码的正式结果；
 当前源码的 persistent/multiperiod 正式 run 已通过集群 manifest 和审计器。
-其中 persistent 将 halfspace launch 从 50,400 降到 12,600，但 v4 paired
-run 的 solver process wall time 为 `21.828367 -> 21.769230 s`，比值仅
-`1.002717`。v3 曾出现约 `1.64x` 的单次结果，但未被 v4 复现，因此报告
-不宣称已有稳定 speedup。
+v7 中 persistent 把 halfspace kernel launch 从 50,400 降到 12,600，
+CUDA Graph 把 host 侧启动调用降到 1,260 次 replay（图内 halfspace 节点
+数不变），但两种执行方式都没有在重复测量中稳定转化为 wall-clock 加速。
+早期 `1.64x` 的单次结果不再作为当前结论，报告不宣称已有稳定 speedup。
 
 普通基准可以覆盖 `compare_all.py` 的 `n<=1000`、`structure_scan.py` 的
 `n<=100000` 和 `precision_scan.py` 的 `n<=100000`。统一内存和普通 GPU

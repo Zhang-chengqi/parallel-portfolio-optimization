@@ -4,11 +4,11 @@ set -euo pipefail
 ROOT="${1:-$PWD}"
 GPU="${2:-0}"
 RUN_ROOT="${RUN_ROOT:-$HOME/runs/dyan}"
-PERSISTENT_RUN="${PERSISTENT_RUN:-persistent_20260928_v5}"
-MULTIPERIOD_RUN="${MULTIPERIOD_RUN:-multiperiod_20260928_v5}"
-BINDING_RUN="${BINDING_RUN:-binding_20260928_v5}"
-GRAPH_RUN="${GRAPH_RUN:-graph_20260928_v5}"
-AUDIT_RUN="${AUDIT_RUN:-cluster_audit_20260928_v5.md}"
+PERSISTENT_RUN="${PERSISTENT_RUN:-persistent_20261004_v7}"
+MULTIPERIOD_RUN="${MULTIPERIOD_RUN:-multiperiod_20261004_v7}"
+BINDING_RUN="${BINDING_RUN:-binding_20261004_v7}"
+GRAPH_RUN="${GRAPH_RUN:-graph_20261004_v7}"
+AUDIT_RUN="${AUDIT_RUN:-cluster_audit_20261004_v7.md}"
 RUN_BINDING="${RUN_BINDING:-1}"
 RUN_GRAPH="${RUN_GRAPH:-1}"
 FORMAL="${FORMAL:-1}"
@@ -42,6 +42,7 @@ fi
 
 python -m pytest -q
 python -m compileall -q portfolio scripts experiments tests
+python -m pyflakes portfolio scripts experiments tests
 
 # Build the single-precision and double-precision CUDA solvers used by the
 # structured full5 runners. The cluster build script detects the CUDA toolkit

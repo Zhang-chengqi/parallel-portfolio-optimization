@@ -1,6 +1,6 @@
 # Cluster Validation Plan
 
-日期：2026-09-30
+日期：2026-10-05
 
 本文件是本地代码冻结后的单次集群验证入口。当前不要拆分执行或人工拼接
 中间结果。
@@ -20,22 +20,24 @@ bash scripts/cluster_validate.sh "$PWD" 0
 2. 记录 git commit 和 project fingerprint；
 3. 运行 Python 全量测试和 `compileall`；
 4. 构建 GPU 与 double CUDA solver；
-5. 运行 `persistent` profile，默认写入 `persistent_20260928_v5`；
-6. 运行 `multiperiod` profile，默认写入 `multiperiod_20260928_v5`；
-7. 运行 `graph` profile，默认写入 `graph_20260928_v5`；
-8. 扫描并自动选择 `N=1/3` cut-required downside 实例，运行
-   `binding_20260928_v5`；
+5. 运行 `persistent` profile；
+6. 运行 `multiperiod` profile；
+7. 运行 `graph` profile；
+8. 扫描并自动选择 `N=1/3` cut-required downside 实例，运行 `binding`
+   profile；
 9. 对四个 run 分别调用严格 provenance 门禁的 `scripts/verify_run.py`；
-10. 生成 `cluster_audit_20260928_v5.md`，汇总 sequential/persistent、
-   CUDA Graph、多期指标和 binding suite。
+10. 生成 audit 文件，汇总 sequential/persistent、CUDA Graph、多期指标和
+    binding suite。
 
-默认结果目录：
+五个 run id 由 `scripts/cluster_validate.sh` 顶部的 `PERSISTENT_RUN` 等
+变量给出，默认值以脚本为准；正式运行的 run id 另见 `REPRODUCIBILITY.md`。
+结果目录位于 `RUN_ROOT`（默认 `$HOME/runs/dyan`）：
 
 ```text
-~/runs/dyan/persistent_20260928_v5
-~/runs/dyan/multiperiod_20260928_v5
-~/runs/dyan/graph_20260928_v5
-~/runs/dyan/binding_20260928_v5
+$RUN_ROOT/$PERSISTENT_RUN
+$RUN_ROOT/$MULTIPERIOD_RUN
+$RUN_ROOT/$GRAPH_RUN
+$RUN_ROOT/$BINDING_RUN
 ```
 
 可通过环境变量覆盖：
@@ -52,14 +54,14 @@ bash scripts/cluster_validate.sh /path/to/project 5
 
 ## 2. 必须回传
 
-- 三个 run 的 `manifest.json`；
-- 三个 run 的 `state/*.json`；
+- 四个 run 的 `manifest.json`；
+- 四个 run 的 `state/*.json`；
 - `portfolio/*.csv` 和 `*.json`；
 - 编译器与 CUDA 版本；
 - `persistent` 的 `halfspace_kernel_launches == sweeps` 证据；
 - multiperiod 的 `N=1/3` 目标、gap、violation 和失败状态。
 - `binding_instance_scan.json`、`full5_binding_suite.json`；
-- `cluster_audit_20260928_v5.md`；
+- 生成的 `cluster_audit_*.md`；
 - binding suite 每个 `(n,N)` 至少有一个 `included_downside >= 1` 的成功实例。
 
 如果只是同步当前 dirty worktree 做诊断，可显式使用：

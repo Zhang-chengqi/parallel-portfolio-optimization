@@ -49,9 +49,12 @@ utils/                    数据工具
 
 full5 实现忠实保留原课题的逐资产累积预算
 `a_i^(2) <= sum_m w_i(m) <= b_i^(2)`，不额外引入全局 `sum(w)=1`。
-其中 `alpha_i` 是原文的线性奖励系数，当前数值实验统一取
-`alpha_i = alpha`；约束 (3) 中的收益率 `r_i` 是另一个参数。正文中的
-全局预算 `0.95 <= sum(w) <= 1.05` 只用于简化性能基准。
+其中 `alpha_i` 是原文的线性奖励系数；约束 (3) 中的收益率 `r_i` 是
+另一个参数。当前正式实验的全局权重上界由每个 profile 显式指定：
+结构化行执行对照使用 `sum(w) <= 0.80`，多期一致性实验按
+`B_N = N * 0.90` 缩放（`N=1` 用 `0.90`，`N=3` 用 `2.70`），binding
+扫描用 `16.0 / 48.0`。早期简化基准中的 `0.95 <= sum(w) <= 1.05`
+不是当前正式设置。
 
 方法演进中的原型和旧 runner 已集中到 `benchmarks/legacy/`，具体用途见
 该目录下的 `README.md`。`run_prox_pair.py` 及其 CSV 是正文近端 ADMM 部分的
@@ -78,8 +81,10 @@ float64、10 个独立 seed 和 2000 次 Dykstra 上限。`n=100..500` 全部配
 合格，但 speedup 均值为 `0.218..0.714`，且没有规模支持统计稳定的加速，
 因此原始实现不构成速度优势。FUL8 合并 `N=1` 的单变量上下界后，
 halfspace 数由 `7n+2` 降为 `n+2`。早期带 box 合并的 `n=750` 结果只保留为
-历史诊断，不再作为当前正式结论；历史 v4 的 launch 数下降 `4x`，但 solver
-process 时间没有稳定转化为 wall-clock 加速。
+历史诊断，不再作为当前正式结论。v7 中 persistent 把 halfspace kernel
+launch 从 `50,400` 降到 `12,600`，CUDA Graph 把 host 侧启动调用降到
+`1,260` 次 replay（图内 halfspace 节点数不变），但两种执行方式的 solver
+process 时间都没有稳定转化为 wall-clock 加速。
 
 `compare_all.py`、`structure_scan.py` 和 `precision_scan.py` 均提供
 `--max-n` 上限。普通的大规模和基准测试可以运行；统一内存及普通 GPU 的

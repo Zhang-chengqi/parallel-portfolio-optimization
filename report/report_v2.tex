@@ -32,10 +32,12 @@ correction 语义的 halfspace sweep。本文同时给出模型的 lifted QP 等
 约束生成的条件精确性、persistent 更新与逐行 Dykstra 的等价关系，以及完整
 的运行审计协议。
 
-数值实验中，halfspace kernel launch 次数由 $50\,400$ 降至 $12\,600$
-（persistent sweep）与 $1\,260$（CUDA Graph 重放），而目标值、相对 gap 和
-最大违反量与逐行路径在浮点精度内一致，说明上述改动改变的是执行布局而非
-投影语义。在 $n=20$ 的 cut-required 实例上，约束生成按轮次恢复了被松弛
+数值实验中，persistent sweep 把 halfspace kernel launch 次数由
+$50\,400$ 降至 $12\,600$；CUDA Graph 把 host 侧启动调用由 $12\,600$ 次
+kernel launch 合并为 $1\,260$ 次 graph replay，图内 halfspace 节点数
+不变。三条路径的目标值、相对 gap 和最大违反量在浮点精度内一致，说明
+上述改动改变的是执行布局而非投影语义。在 $n=20$ 的 cut-required 实例上，
+约束生成按轮次恢复了被松弛
 问题忽略的 downside 行。求解时间在同一实例的重复运行间波动约 $1\%$，
 本文因此不把该量级的求解时间差异作为效率证据，效率结论以与实现无关的
 kernel launch 次数为准。
@@ -665,8 +667,9 @@ MOSEK 11.2.4 与 Python 3.10.21\footnote{完整的编译选项、二进制哈希
 \label{sec:instances}
 
 测试实例的收益数据由 Fama--French 五因子模型合成，生成脚本为仓库中的
-\texttt{portfolio/utils/gen\_ff1000.py}。该脚本读取月度因子收益文件，
-取其中最近 240 个月作为采样窗口，再按固定随机种子抽样 1000 个资产的
+\texttt{portfolio/utils/gen\_ff1000.py}。该脚本读取 Kenneth French
+Data Library 的月度五因子文件 \cite{french2024}，取其中最近 240 个月
+作为采样窗口，并以 \texttt{numpy.random.seed(42)} 抽样 1000 个资产的
 因子暴露、特质波动率与线性收益系数，逐资产合成月度收益。求解器侧不
 直接使用样本协方差，而是按 \texttt{build\_full5} 的文档化约定取对角
 风险矩阵 $A_i=\mathrm{var}(r_i)\,I$，即只保留每个资产的收益方差。
@@ -753,9 +756,11 @@ solver 进程时间 (s) & 28.189 & 28.484 \\
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/fig_launch_count}
-\caption{halfspace kernel 启动次数。左侧为线性坐标，右侧为对数坐标：
-逐行 launch 为 $50\,400$ 次，persistent sweep 为 $12\,600$ 次，
-CUDA Graph 重放为 $1\,260$ 次。}
+\caption{host 侧启动 / 重放调用次数。左侧为线性坐标，右侧为对数坐标：
+逐行 launch 为 $50\,400$ 次 kernel launch，persistent sweep 为
+$12\,600$ 次 kernel launch，CUDA Graph 重放为 $1\,260$ 次调用。第三根
+柱计数的是 replay，每个 replay 内部仍包含 $10$ 个 sweep 的 halfspace
+节点，因此它不代表 halfspace kernel 数量下降 $40\times$。}
 \label{fig:launch}
 \end{figure}
 
@@ -781,9 +786,9 @@ $16.68+0.11+0.15=16.94$ s 相当，而其余阶段时间不变。
 \centering
 \includegraphics[width=0.92\linewidth]{figures/fig_phase_time}
 \caption{$n=1000$、$N=1$ 实例的阶段时间分解。两种执行方式把同一份工作
-计入不同的计时器：persistent 后端用一个整段 sweep 计时器取代逐行阶段
-计时器。图例中的总数分别为 $27.60$ s 与 $25.66$ s，后者差额来自
-persistent 后端未单独计时的路径 $L^1$ 与 pair $L^1$ 阶段。}
+计入不同的计时器：逐行路径把 halfspace 工作拆进路径 $L^1$、pair $L^1$
+与 downside 行三个桶，persistent 路径用一个整段 sweep 桶取代它们。
+图例中的总数分别为 $27.60$ s 与 $27.61$ s，两者在测量噪声内一致。}
 \label{fig:phase}
 \end{figure}
 
@@ -899,7 +904,8 @@ MOSEK 目标值 & $-0.849949389233$ & $-2.549848282961$ \\
 \toprule
 指标 & 逐行 launch & CUDA Graph 重放 \\
 \midrule
-halfspace launches / graph replays & 50\,400 & 1\,260 \\
+host 侧启动 / replay 调用次数 & 50\,400 & 1\,260 \\
+图内 halfspace 节点数 & 50\,400 & 50\,400 \\
 每个 replay 覆盖的 sweep 数 & -- & 10 \\
 solver 进程时间 (s) & 28.964 & 29.211 \\
 求解器 wall time（profiling, s） & 27.805 & 27.361 \\
@@ -914,11 +920,13 @@ $1\,260$ 个 replay 各覆盖 $10$ 个 sweep，对应 $12\,600$ 个 sweep，
 \label{tab:graph}
 \end{table}
 
-CUDA Graph 把 halfspace 阶段的启动次数从 $50\,400$ 降到 $1\,260$ 次
-重放，但求解时间同样没有可分辨差异。这与 persistent sweep 的结果一致：
-在该实例上启动次数不是主导成本，长 pair 行与每轮可行性检查仍占主要
-时间。因此本文把 persistent sweep 与 CUDA Graph 都报告为“执行布局改变
-被正确实现、但未观察到运行时间收益”，而不是选择性报告两者中更快的一次。
+CUDA Graph 把 host 侧的启动调用从 $50\,400$ 次 kernel launch 合并为
+$1\,260$ 次 graph replay，但图内仍然包含同样数量的 halfspace 节点，
+减少的是 CPU 侧提交开销而不是计算量，求解时间同样没有可分辨差异。
+这与 persistent sweep 的结果一致：在该实例上启动次数不是主导成本，
+长 pair 行与每轮可行性检查仍占主要时间。因此本文把 persistent sweep
+与 CUDA Graph 都报告为“执行布局改变被正确实现、但未观察到运行时间
+收益”，而不是选择性报告两者中更快的一次。
 
 \subsection{主要结果}
 \label{sec:findings}
@@ -930,9 +938,10 @@ CUDA Graph 把 halfspace 阶段的启动次数从 $50\,400$ 降到 $1\,260$ 次
   \item 在 cut-required 实例上，约束生成完成了“发现违反 $\to$ 加入
         downside 行 $\to$ 重解 $\to$ 违反归零”的闭环，第 1 轮的违反行数
         由 $8$ / $24$ 降为 $0$；
-  \item persistent sweep 与 CUDA Graph 分别把 halfspace launch 次数降低
-        $4\times$ 与 $40\times$，但在本实验的测量精度内未观察到求解时间
-        差异；该实例的主要成本是长 pair 行；
+  \item persistent sweep 把 halfspace kernel launch 次数降低 $4\times$；
+        CUDA Graph 把 host 侧启动调用降低 $40\times$，但图内 halfspace
+        节点数不变；两者在本实验的测量精度内都未观察到求解时间差异，
+        该实例的主要成本是长 pair 行；
   \item 多期 $N=3$ 与单期 $N=1$ 都通过统一精度门禁，但两档都不需要导出
         downside 行，因此该实验只支持模型与运行链路的一致性。
 \end{enumerate}
@@ -944,9 +953,10 @@ CUDA Graph 把 halfspace 阶段的启动次数从 $50\,400$ 降到 $1\,260$ 次
         问题的加速结论；
   \item 当前 persistent 与 CUDA Graph 都是单 GPU 执行方式改变，
         不是多 GPU 并行化；
-  \item $n=1000$ 的 launch 数分别下降 $4\times$ 与 $40\times$，但在本实验
-        条件下没有观察到可分辨的求解时间差异：solver 进程时间的批间波动
-        在 $1\%$ 量级，与两次复测得到的差异同量级。因此本文不声明运行时
+  \item $n=1000$ 的 halfspace kernel launch 下降 $4\times$，host 侧
+        graph 启动调用下降 $40\times$（图内节点数不变），但在本实验条件
+        下没有观察到可分辨的求解时间差异：solver 进程时间的批间波动在
+        $1\%$ 量级，与两次复测得到的差异同量级。因此本文不声明运行时
         加速，也不把该量级的差异解释为收益或退化；
   \item $n=1000$ 主实验的 \texttt{included\_downside=0}，未覆盖
         binding downside；binding 实验补上了这一点，但规模仅为
@@ -983,10 +993,11 @@ $12\,600$。
 
 数值结果显示，$n=1000$ 实例的主导阶段仍是 pair-$L^1$ 长行：该行单独
 占用 $16.68$ s，而整段 sweep stream 为 $27.60$ s。persistent sweep 把
-halfspace launch 数降到 $12\,600$，CUDA Graph 进一步降到 $1\,260$ 次
-重放，而目标值、相对 gap 与最大违反量三条路径完全一致。但求解时间在
-本实验条件下没有可分辨差异，因此本文的结论是“launch 合并与图重放都
-实现正确，但未转化为可测的运行时间收益”，而不是声称加速。
+halfspace kernel launch 数降到 $12\,600$；CUDA Graph 把 host 侧启动
+调用降到 $1\,260$ 次 replay，图内 halfspace 节点数不变。三条路径的
+目标值、相对 gap 与最大违反量完全一致。但求解时间在本实验条件下没有
+可分辨差异，因此本文的结论是“launch 合并与图重放都实现正确，但未
+转化为可测的运行时间收益”，而不是声称加速。
 
 约束生成方面，$n=20$ 的 cut-required 实例完成了“完整检查 $\to$ 加入
 downside 行 $\to$ 重解 $\to$ 违反归零”的闭环：第 0 轮发现 $8$ / $24$
@@ -1106,6 +1117,12 @@ J. Speth.
 \newblock Multi-period trading via convex optimization.
 \newblock \textit{Foundations and Trends in Optimization}, 2017.
 \newblock \url{https://doi.org/10.1561/2400000023}
+
+\bibitem{french2024}
+K. R. French.
+\newblock Data library: Fama/French 5 factors (2x3).
+\newblock Dartmouth College, 2024.
+\newblock \url{https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html}
 
 \end{thebibliography}
 

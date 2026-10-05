@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Generate the two result figures used by report_v2.tex.
+"""Generate the three result figures used by report_v2.tex.
 
 Inputs are read from the archived formal run directory (relative to the
 repository root) so the figures can be rebuilt from the same evidence the
@@ -11,6 +11,7 @@ report quotes:
 Outputs:
   report/figures/fig_launch_count.pdf
   report/figures/fig_phase_time.pdf
+  report/figures/fig_binding_rounds.pdf
 
 Style: single-column width, serif text, no decorative elements, colour used
 only to separate the two execution paths (also separated by line pattern, so
@@ -67,7 +68,14 @@ def thousands(value, _pos=None) -> str:
 
 
 def figure_launch_count() -> Path:
-    """Halfspace kernel launches per experiment, linear and log scale."""
+    """Host-side start/replay calls per experiment, linear and log scale.
+
+    The first two bars count halfspace kernel launches.  The third bar counts
+    CUDA Graph replays, and each replay still contains the same halfspace
+    nodes, so the third bar is *not* a halfspace kernel count.  The axis label
+    below therefore says "host-side start/replay calls" rather than
+    "halfspace kernel launches".
+    """
     seq = load(
         "persistent_20261004_v7",
         "full5_constraint_generation_sequential.json",
@@ -106,7 +114,7 @@ def figure_launch_count() -> Path:
             linewidth=0.6,
             width=0.55,
         )
-        ax.set_ylabel("halfspace kernel 启动次数")
+        ax.set_ylabel("host 侧启动 / 重放调用次数")
         ax.yaxis.set_major_formatter(FuncFormatter(thousands))
         ax.grid(axis="y", linewidth=0.35, alpha=0.5)
         ax.set_axisbelow(True)
@@ -146,6 +154,7 @@ PHASES = [
     ("path_l1_s", "路径 $L^1$"),
     ("pair_l1_s", "pair $L^1$"),
     ("downside_s", "downside 行"),
+    ("persistent_s", "halfspace sweep"),
     ("nonneg_s", "非负投影"),
     ("check_s", "可行性检查"),
 ]
@@ -155,11 +164,12 @@ def figure_phase_time() -> Path:
     """Per-phase solver time for the two halfspace execution paths.
 
     The persistent backend replaces the per-row phase timers with a single
-    ``persistent_s`` timer covering the whole halfspace sweep, so the two
-    paths attribute the same work to different buckets.  Both buckets are
-    plotted under the label "halfspace work" to keep the comparison honest:
-    the point of the figure is that the total is unchanged while the
-    attribution moves.
+    ``persistent_s`` timer covering the whole halfspace sweep.  The two paths
+    therefore attribute the same work to different buckets, and each bucket is
+    plotted under its own label: the sequential path fills ``downside_s`` etc.,
+    the persistent path fills ``persistent_s``, and neither one is relabelled
+    as the other.  The point of the figure is that the column total is
+    unchanged while the attribution moves.
     """
     seq = load(
         "persistent_20261004_v7",
@@ -171,17 +181,11 @@ def figure_phase_time() -> Path:
     )["rounds"][0]["profile"]
 
     names = [label for _, label in PHASES]
-    seq_values = [float(seq[key]) for key, _ in PHASES]
-    # The persistent backend reports one merged timer for the whole sweep.
-    per_values = [
-        0.0,
-        float(per["box_s"]),
-        0.0,
-        0.0,
-        float(per["persistent_s"]),
-        float(per["nonneg_s"]),
-        float(per["check_s"]),
-    ]
+    # Read every bucket from its own profile.  Missing timers default to 0.0,
+    # so the sequential path leaves ``persistent_s`` at zero and the persistent
+    # path leaves the per-row phase timers at zero.
+    seq_values = [float(seq.get(key, 0.0)) for key, _ in PHASES]
+    per_values = [float(per.get(key, 0.0)) for key, _ in PHASES]
 
     seq_total = sum(seq_values)
     per_total = sum(per_values)
