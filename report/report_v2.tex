@@ -4,6 +4,8 @@
 % 打印稿不区分链接颜色：引用与交叉引用保持黑色，避免彩色在灰度打印下变浅。
 \usepackage[hidelinks,colorlinks=false]{hyperref}
 \usepackage[font=small]{caption}
+% 图表不得浮动到其首次引用之前，避免图与所在小节脱节。
+\usepackage{flafter}
 \geometry{left=25mm,right=25mm,top=25mm,bottom=25mm}
 
 \title{面向完整投资组合二次规划的结构化 cuOSQP 扩展}
@@ -652,10 +654,12 @@ Jacobi、POCS、采样 projection 或修正 row 跳过策略，必须新增算�
 
 实验在 Linux 服务器上完成，硬件为 NVIDIA GeForce RTX 4090（24\,GB 显存，
 计算能力 8.9），主机为多用户共享的计算节点。软件栈为 CUDA 12.2.91、
-MOSEK 11.2.4 与 Python 3.10.21。CUDA 求解器分别以单精度（GPU 变体）和
-双精度（double 变体）编译，本章全部结果取自双精度变体；线性系统由
-GPU 上的预条件共轭梯度法求解，终止准则为原始/对偶残差与可行性的组合
-判据。参考解由 MOSEK 在同一实例上求解得到，用于计算相对目标 gap。
+MOSEK 11.2.4 与 Python 3.10.21\footnote{完整的编译选项、二进制哈希与运行
+环境记录在仓库的 \texttt{REPRODUCIBILITY.md} 中；正文只报告求解结论所
+必需的版本信息。}。CUDA 求解器分别以单精度（GPU 变体）和双精度
+（double 变体）编译，本章全部结果取自双精度变体；线性系统由 GPU 上的
+预条件共轭梯度法求解，终止准则为原始/对偶残差与可行性的组合判据。
+参考解由 MOSEK 在同一实例上求解得到，用于计算相对目标 gap。
 
 \subsection{测试实例与数据生成协议}
 \label{sec:instances}
@@ -826,9 +830,19 @@ MOSEK 目标值 & $-1.174697684$ & $-3.524093055$ \\
 
 两个实例在第 0 轮分别只导出 $4$ / $88$ 条基础行，完整行检查发现
 $8$ / $24$ 条违反的 downside 行；把这些行加入 active set 后重解，
-第 1 轮的违反行数降为 $0$、停止原因为收敛，且没有新行需要加入。这说明
-约束生成在真正 binding 的实例上完成了“完整检查 $\to$ 加入行 $\to$
-重解 $\to$ 无新违反”的闭环，而不再只是 inactive 行被跳过的退化情形。
+第 1 轮的违反行数降为 $0$、停止原因为收敛，且没有新行需要加入。图~\ref{fig:binding}
+给出两轮的导出投影集构成与违反行数变化。这说明约束生成在真正 binding
+的实例上完成了“完整检查 $\to$ 加入行 $\to$ 重解 $\to$ 无新违反”的闭环，
+而不再只是 inactive 行被跳过的退化情形。
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/fig_binding_rounds}
+\caption{约束生成在两个 cut-required 实例上的逐轮进展。柱高为导出的
+halfspaces，深色为基础行、斜线部分为累计加入的 downside 行；柱顶数字为
+该轮结束后完整行检查发现的违反行数。}
+\label{fig:binding}
+\end{figure}
 
 该实验同时确定了一个数值实现约束：求解器内部可行性容差必须严格小于
 验收门限，否则 $1.02\times10^{-7}$ 对 $1\times10^{-7}$ 这类边界舍入会

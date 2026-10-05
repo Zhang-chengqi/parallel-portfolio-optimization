@@ -275,10 +275,123 @@ def figure_phase_time() -> Path:
     return out
 
 
+def figure_binding_rounds() -> Path:
+    """Constraint-generation progress on the two cut-required instances.
+
+    Each group is one instance.  The stacked bar is the exported projection set
+    of a round, split into the base rows that are always exported and the
+    cumulative downside rows admitted by the generator; the annotation gives
+    the number of violated rows the full row check found after that round.
+    """
+    cases = []
+    for name, label in (
+        ("binding_n20_N1.json", "$n=20,\\ N=1$"),
+        ("binding_n20_N3.json", "$n=20,\\ N=3$"),
+    ):
+        path = (
+            RUN_ROOT
+            / "binding_20261004_v7"
+            / "portfolio"
+            / "binding"
+            / name
+        )
+        with open(path, encoding="utf-8") as handle:
+            run = json.load(handle)["runs"][0]
+        rounds = []
+        for row in run["rounds"]:
+            rounds.append({
+                "nh_used": int(row["nh_used"]),
+                "included": int(row["included_downside"]),
+                "violated": int(row["violated_1e-5"]),
+            })
+        cases.append({"label": label, "rounds": rounds})
+
+    fig, ax = plt.subplots(figsize=(6.2, 2.4))
+    width = 0.34
+    positions = []
+    tick_labels = []
+    for case_index, case in enumerate(cases):
+        for round_index, row in enumerate(case["rounds"]):
+            pos = case_index * 2.6 + round_index
+            base = row["nh_used"] - row["included"]
+            ax.bar(
+                pos,
+                base,
+                width=width,
+                color=COLOR_SEQ,
+                edgecolor="black",
+                linewidth=0.5,
+                label="基础行" if (case_index == 0 and round_index == 0) else None,
+            )
+            if row["included"] > 0:
+                ax.bar(
+                    pos,
+                    row["included"],
+                    width=width,
+                    bottom=base,
+                    color=COLOR_ALT,
+                    hatch="//",
+                    edgecolor="black",
+                    linewidth=0.5,
+                    label=(
+                        "新增 downside 行"
+                        if (case_index == 0 and round_index == 1)
+                        else None
+                    ),
+                )
+            ax.annotate(
+                "违反 %d 行" % row["violated"],
+                xy=(pos, row["nh_used"]),
+                xytext=(0, 3),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=7.5,
+            )
+            positions.append(pos)
+            tick_labels.append("第 %d 轮" % round_index)
+        ax.annotate(
+            case["label"],
+            xy=(case_index * 2.6 + 0.5, -0.22),
+            xycoords=("data", "axes fraction"),
+            ha="center",
+            va="top",
+            fontsize=8.5,
+        )
+
+    ax.set_xticks(positions)
+    ax.set_xticklabels(tick_labels)
+    ax.set_ylabel("导出的 halfspaces")
+    ax.set_ylim(0, max(c["rounds"][-1]["nh_used"] for c in cases) * 1.25)
+    ax.grid(axis="y", linewidth=0.35, alpha=0.5)
+    ax.set_axisbelow(True)
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    ax.legend(frameon=False, loc="upper left", ncol=2)
+    fig.tight_layout()
+    out = FIG_DIR / "fig_binding_rounds.pdf"
+    fig.savefig(out)
+    plt.close(fig)
+    print(
+        "fig_binding_rounds: "
+        + "; ".join(
+            "%s rounds=%s violations=%s"
+            % (
+                case["label"].replace("\\", ""),
+                [row["nh_used"] for row in case["rounds"]],
+                [row["violated"] for row in case["rounds"]],
+            )
+            for case in cases
+        )
+    )
+    return out
+
+
 def main() -> None:
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     figure_launch_count()
     figure_phase_time()
+    figure_binding_rounds()
 
 
 if __name__ == "__main__":
