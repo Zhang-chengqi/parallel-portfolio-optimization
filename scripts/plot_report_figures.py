@@ -32,10 +32,10 @@ ROOT = Path(__file__).resolve().parents[1]
 RUN_ROOT = ROOT / "results" / "ppo_formal_20261004_v7"
 FIG_DIR = ROOT / "report" / "figures"
 
-# Print-friendly defaults: serif text, thin lines, no grid clutter.
+# 字体：中文正文用宋体，西文与数字用 Times New Roman，与报告正文一致。
 plt.rcParams.update({
     "font.family": "serif",
-    "font.serif": ["Times New Roman", "DejaVu Serif"],
+    "font.serif": ["SimSun", "Times New Roman", "DejaVu Serif"],
     "font.size": 9,
     "axes.labelsize": 9,
     "axes.titlesize": 9,
@@ -49,6 +49,7 @@ plt.rcParams.update({
     "savefig.bbox": "tight",
     "savefig.pad_inches": 0.02,
     "mathtext.fontset": "dejavuserif",
+    "axes.unicode_minus": False,
 })
 
 COLOR_SEQ = "#4d4d4d"
@@ -86,8 +87,8 @@ def figure_launch_count() -> Path:
     replays = graph["rounds"][0]["profile"]["graph_replays"]
 
     labels = [
-        "Per-row launch\n(sequential)",
-        "Single persistent\nsweep",
+        "逐行 launch\n（sequential）",
+        "单个 persistent\nsweep",
         "CUDA Graph\nreplay",
     ]
     values = [seq_launches, per_launches, replays]
@@ -105,7 +106,7 @@ def figure_launch_count() -> Path:
             linewidth=0.6,
             width=0.55,
         )
-        ax.set_ylabel("halfspace kernel launches")
+        ax.set_ylabel("halfspace kernel 启动次数")
         ax.yaxis.set_major_formatter(FuncFormatter(thousands))
         ax.grid(axis="y", linewidth=0.35, alpha=0.5)
         ax.set_axisbelow(True)
@@ -124,10 +125,10 @@ def figure_launch_count() -> Path:
         if logscale:
             ax.set_yscale("log")
             ax.set_ylim(500, 200000)
-            ax.set_title("log scale")
+            ax.set_title("对数坐标")
         else:
             ax.set_ylim(0, seq_launches * 1.22)
-            ax.set_title("linear scale")
+            ax.set_title("线性坐标")
     fig.tight_layout()
     out = FIG_DIR / "fig_launch_count.pdf"
     fig.savefig(out)
@@ -140,13 +141,13 @@ def figure_launch_count() -> Path:
 
 
 PHASES = [
-    ("equality_s", "equality"),
-    ("box_s", "box"),
-    ("path_l1_s", "path-$L^1$"),
-    ("pair_l1_s", "pair-$L^1$"),
-    ("downside_s", "downside rows"),
-    ("nonneg_s", "nonnegativity"),
-    ("check_s", "residual check"),
+    ("equality_s", "等式约束"),
+    ("box_s", "盒投影"),
+    ("path_l1_s", "路径 $L^1$"),
+    ("pair_l1_s", "pair $L^1$"),
+    ("downside_s", "downside 行"),
+    ("nonneg_s", "非负投影"),
+    ("check_s", "可行性检查"),
 ]
 
 
@@ -202,7 +203,7 @@ def figure_phase_time() -> Path:
             edgecolor="black",
             linewidth=0.5,
             label=(
-                "per-row launch, sequential (total %.2f s)" % seq_total
+                "逐行 launch（sequential），合计 %.2f s" % seq_total
                 if pos == 0 or not any(v > 0 for v in seq_values[:pos])
                 else None
             ),
@@ -219,7 +220,7 @@ def figure_phase_time() -> Path:
             edgecolor="black",
             linewidth=0.5,
             label=(
-                "persistent sweep (total %.2f s)" % per_total
+                "persistent sweep，合计 %.2f s" % per_total
                 if pos == 0 or not any(v > 0 for v in per_values[:pos])
                 else None
             ),
@@ -227,7 +228,7 @@ def figure_phase_time() -> Path:
     ax.set_yticks(y)
     ax.set_yticklabels(names)
     ax.invert_yaxis()
-    ax.set_xlabel("time (s)")
+    ax.set_xlabel("时间（s）")
     ax.grid(axis="x", linewidth=0.35, alpha=0.5)
     ax.set_axisbelow(True)
     for spine in ("top", "right"):
