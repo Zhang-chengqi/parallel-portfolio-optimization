@@ -57,7 +57,7 @@ PCG 收敛状态。Python 入口见
 该路径已经恢复完整五约束问题的可解性，并使解精度对齐 MOSEK。当前 full5
 主模型已按原题使用逐资产 `alpha_i` 和 `A_i`；旧版共享协方差结果不再用于正式
 速度结论。新的速度实验使用统一时钟范围、构建 provenance 和严格 manifest；
-v5 诊断与正式重跑入口见 `docs/cluster_validation_plan.md`。
+诊断与正式重跑入口见 `docs/cluster_validation_plan.md`。
 
 ## 基准测试
 

@@ -1,5 +1,9 @@
 # Local Acceptance Report
 
+> 历史文档：本文件记录 2026-09-30 的本地验收状态，其中的测试数、页数与
+> 批次引用均已过期。当前状态请以 `REPRODUCIBILITY.md` 与
+> `report/result_audit.md` 为准。
+
 日期：2026-09-30
 
 ## 1. 目标映射
@@ -14,7 +18,7 @@
 | 测试 | 已通过 | 全量 Python 回归与 `compileall` |
 | 审计 | 已有本地审计和集群审计器 | `report/result_audit.md`、`scripts/audit_cluster_results.py` |
 | 报告重写 | 已建立中文完整正文并编译 | `report/report_v2.tex`、`report/report_v2.pdf` |
-| 集群同步与验证方案 | v4 为历史快照；v5 等待干净提交后执行 | strict manifest、CUDA provenance、binding suite |
+| 集群同步与验证方案 | 当时等待干净提交后执行 | strict manifest、CUDA provenance、binding suite |
 
 ## 2. 本地已证明
 
@@ -37,7 +41,7 @@
   `1.002717`；v3 的单次 `1.64x` 结果未被复现；
 - v4 multiperiod `N=1/N=3` run 均通过完整模型与统一精度门禁。
 
-## 3. 历史 v4 集群验证
+## 3. 历史集群验证
 
 - v4 CUDA 源码实际编译；
 - persistent 与 sequential 的真实时间和 launch 对比；
@@ -78,7 +82,7 @@ bash scripts/cluster_validate.sh "$PWD" 0
 - persistent、multiperiod、graph、binding 四个 run 的严格
   `verify_run.py` 通过；
 - manifest 记录 `git_dirty=false`、CUDA 构建 recipe 和二进制哈希；
-- `cluster_audit_20260928_v5.md` 生成；
+- 审计文件生成；
 - persistent profile consistency 通过；
 - multiperiod 步骤无 timeout、missing pair 或 accuracy failure；
 - binding suite 每个 `(n,N)` 至少有一个 `included_downside >= 1` 的成功结果。

@@ -39,8 +39,8 @@ kernel launch 合并为 $1\,260$ 次 graph replay，图内 halfspace 节点数
 上述改动改变的是执行布局而非投影语义。在 $n=20$ 的 cut-required 实例上，
 约束生成按轮次恢复了被松弛
 问题忽略的 downside 行。求解时间在同一实例的不同批次间波动可达
-$10\%$ 以上，本文因此不把求解时间差异作为效率证据，效率结论以与实现
-无关的 kernel launch 次数为准。
+$10\%$ 以上，本文因此只报告确定性的 launch 与 replay 计数，不把求解
+时间差异或启动次数解释为效率收益。
 
 \noindent\textbf{关键词：} 二次规划；交替方向乘子法；GPU 计算；Dykstra
 投影；投资组合优化；约束生成
@@ -647,9 +647,9 @@ Jacobi、POCS、采样 projection 或修正 row 跳过策略，必须新增算�
 \section{数值实验}
 
 本章报告在单台 GPU 服务器上完成的数值实验。所有表格中的时间均为单次
-运行实测值，其可分辨精度在 \ref{sec:metrics} 节说明；效率结论以与实现
-无关的 kernel launch 次数为准。每次运行使用的代码版本、命令、结果哈希和
-审计报告记录在仓库的 \texttt{REPRODUCIBILITY.md} 中。
+运行实测值，其可分辨精度在 \ref{sec:metrics} 节说明；本文只报告确定性
+的 launch 与 replay 计数，不将其解释为效率收益。每次运行使用的代码版本、
+命令、结果哈希和审计报告记录在仓库的 \texttt{REPRODUCIBILITY.md} 中。
 
 \subsection{实验环境与实现配置}
 \label{sec:env}

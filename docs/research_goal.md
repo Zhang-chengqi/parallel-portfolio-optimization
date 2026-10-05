@@ -1,5 +1,9 @@
 # Research Goal: cuOSQP for Dense-Structured Portfolio QP
 
+> 历史文档：本文件是 2026-09-27 的研究计划与阶段记录，其中的测试数、
+> 页数和批次引用均已过期。当前状态请以 `REPRODUCIBILITY.md` 与
+> `report/result_audit.md` 为准。
+
 日期：2026-09-27
 
 ## 0. 课题边界
@@ -133,7 +137,7 @@ metadata/row-mapping 测试已通过。
 - 结构化 pair 投影测试和原 convex row 的 KKT 条件通过；
 - 全量 Python 回归 `136 passed`；
 - `compileall` 通过；
-- CUDA persistent kernel 已在 v4 集群 run 中编译和运行；隐式投影仍未
+- CUDA persistent kernel 已在集群运行中编译和运行；隐式投影仍未
   接入主性能路径。
 
 ### 0.5 Persistent 正式 profile（2026-09-27）

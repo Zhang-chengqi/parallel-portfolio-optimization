@@ -30,13 +30,12 @@ xelatex -interaction=nonstopmode -halt-on-error report_v2.tex   # 第二遍解�
 python scripts/plot_report_figures.py
 ```
 
-该脚本读取 `results/ppo_formal_20261005_v9/` 下归档的运行结果，不需要 GPU，
-也不需要重新求解。图内标签使用中文（宋体 + Times New Roman），方法名保留
-英文。
+该脚本读取 `results/formal/` 下归档的运行结果，不需要 GPU，也不需要重新
+求解。图内标签使用中文（宋体 + Times New Roman），方法名保留英文。
 
-图 PDF 与正文 PDF 目前不纳入 Git：克隆仓库后需要先运行上面的脚本生成图，
-再执行 `xelatex` 编译正文。归档运行结果目录同样不在仓库内，需要从正式
-run root 复制到 `results/ppo_formal_20261005_v9/`。
+图 PDF 与正文 PDF 目前不纳入 Git：克隆仓库后需要先把集群正式运行结果
+复制到 `results/formal/`，再运行上面的脚本生成图，最后执行 `xelatex`
+编译正文。归档运行结果目录同样不在仓库内。
 
 ## 论文数字的来源
 

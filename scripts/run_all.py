@@ -891,20 +891,21 @@ def fingerprint_input_paths() -> list[Path]:
         ".csv",
         ".ini",
     }
+    # Only inputs that can change a numeric result belong to the fingerprint:
+    # the problem builder, the solver, the experiment registry, and the two
+    # orchestration scripts that define the experiment commands and the build.
+    # Report, verification, audit and cluster-wrapper scripts are deliberately
+    # excluded, so editing them cannot invalidate an unchanged snapshot.
     included_roots = (
         "portfolio",
         "experiments",
-        "scripts",
         "cuosqp",
     )
+    included_scripts = (
+        "scripts/run_all.py",
+        "scripts/build.py",
+    )
     top_level_files = ("requirements.txt", "pytest.ini", "pyproject.toml")
-    # Report-only helpers read archived summaries and never participate in a
-    # solver run.  Keeping them out of the numeric fingerprint means that
-    # editing a plot (or adding a new report figure) cannot invalidate an
-    # otherwise unchanged experiment snapshot.
-    report_only_paths = {
-        "scripts/plot_report_figures.py",
-    }
     excluded_parts = {
         ".git",
         ".codex",
@@ -927,6 +928,10 @@ def fingerprint_input_paths() -> list[Path]:
             paths.add(root)
         else:
             paths.update(path for path in root.rglob("*") if path.is_file())
+    for relative_path in included_scripts:
+        path = PROJECT_ROOT / relative_path
+        if path.is_file():
+            paths.add(path)
     for relative_path in top_level_files:
         path = PROJECT_ROOT / relative_path
         if path.is_file():
@@ -934,9 +939,6 @@ def fingerprint_input_paths() -> list[Path]:
 
     selected = []
     for path in sorted(paths, key=lambda item: item.relative_to(PROJECT_ROOT).as_posix()):
-        relative_posix = path.relative_to(PROJECT_ROOT).as_posix()
-        if relative_posix in report_only_paths:
-            continue
         relative_parts = path.relative_to(PROJECT_ROOT).parts
         if any(part in excluded_parts for part in relative_parts):
             continue

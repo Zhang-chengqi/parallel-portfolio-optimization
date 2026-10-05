@@ -81,10 +81,10 @@ float64、10 个独立 seed 和 2000 次 Dykstra 上限。`n=100..500` 全部配
 合格，但 speedup 均值为 `0.218..0.714`，且没有规模支持统计稳定的加速，
 因此原始实现不构成速度优势。FUL8 合并 `N=1` 的单变量上下界后，
 halfspace 数由 `7n+2` 降为 `n+2`。早期带 box 合并的 `n=750` 结果只保留为
-历史诊断，不再作为当前正式结论。v7 中 persistent 把 halfspace kernel
-launch 从 `50,400` 降到 `12,600`，CUDA Graph 把 host 侧启动调用降到
-`1,260` 次 replay（图内 halfspace 节点数不变），但两种执行方式的 solver
-process 时间都没有稳定转化为 wall-clock 加速。
+历史诊断，不再作为当前正式结论。当前正式运行中，persistent 把 halfspace
+kernel launch 从 `50,400` 降到 `12,600`，CUDA Graph 把 host 侧启动调用
+降到 `1,260` 次 replay（图内 halfspace 节点数不变），但三次独立批次的
+solver process 比值符号不一致，没有稳定转化为 wall-clock 加速。
 
 `compare_all.py`、`structure_scan.py` 和 `precision_scan.py` 均提供
 `--max-n` 上限。普通的大规模和基准测试可以运行；统一内存及普通 GPU 的

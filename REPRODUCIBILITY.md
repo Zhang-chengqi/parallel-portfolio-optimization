@@ -15,7 +15,7 @@
 | 用于产生论文数值的提交 | `ddf4abf`（`Note archived historical result batches`） |
 | 工作区状态 | 干净（`git status` 为空） |
 | 项目指纹 | `e165f690626de2e12b5f202ef5fc7af74e5d176bfbdfc1ca1be380a49f29cbc4` |
-| 结果归档（本地） | `results/ppo_formal_20261005_v9/` |
+| 结果归档（本地） | `results/formal/` |
 
 正文表格中的数值全部取自上述提交的四个实验批次，四者共享同一提交号与
 同一指纹，`git_dirty=false`。
@@ -31,11 +31,11 @@
 
 | 报告章节 | 实验批次 | 结果文件（相对批次目录） |
 |---|---|---|
-| 表 2、图 1、图 2 | `persistent_20261005_v9` | `portfolio/full5_constraint_generation_sequential.json`、`..._persistent.json` |
-| 表 3、图 3 | `binding_20261005_v9` | `portfolio/binding/binding_n20_N1.json`、`binding_n20_N3.json` |
-| 表 4 | `multiperiod_20261005_v9` | `portfolio/full5_constraint_generation_N1.json`、`..._N3.json` |
-| 表 5 | `graph_20261005_v9` | `portfolio/full5_constraint_generation_graph.json`、`..._sequential.json` |
-| 审计结论 | — | `cluster_audit_20261005_v9.md`、`cluster_validate_20261005_v9.log` |
+| 表 2、图 1、图 2 | `results/formal/persistent/` | `portfolio/full5_constraint_generation_sequential.json`、`..._persistent.json` |
+| 表 3、图 3 | `results/formal/binding/` | `portfolio/binding/binding_n20_N1.json`、`binding_n20_N3.json` |
+| 表 4 | `results/formal/multiperiod/` | `portfolio/full5_constraint_generation_N1.json`、`..._N3.json` |
+| 表 5 | `results/formal/graph/` | `portfolio/full5_constraint_generation_graph.json`、`..._sequential.json` |
+| 审计结论 | — | `results/formal/cluster_audit.md`、`cluster_validate.log` |
 
 每个批次目录同时包含 `manifest.json`（命令、环境、GPU、二进制哈希、
 逐步耗时）与 `state/*.json`（每个步骤的退出码、日志路径、代码版本）。
@@ -72,11 +72,11 @@ python scripts/build.py --skip-cpu --skip-um \
 
 FORMAL=1 \
 RUN_ROOT="$HOME/runs/dyan" \
-PERSISTENT_RUN=persistent_20261005_v9 \
-MULTIPERIOD_RUN=multiperiod_20261005_v9 \
-BINDING_RUN=binding_20261005_v9 \
-GRAPH_RUN=graph_20261005_v9 \
-AUDIT_RUN=cluster_audit_20261005_v9.md \
+PERSISTENT_RUN=persistent_20261005 \
+MULTIPERIOD_RUN=multiperiod_20261005 \
+BINDING_RUN=binding_20261005 \
+GRAPH_RUN=graph_20261005 \
+AUDIT_RUN=cluster_audit_20261005.md \
 bash scripts/cluster_validate.sh "$PWD" 5
 ```
 
@@ -89,7 +89,7 @@ bash scripts/cluster_validate.sh "$PWD" 5
 
 ```bash
 git switch main
-# 将集群 RUN_ROOT 下的四个批次复制到 results/ppo_formal_20261005_v9/
+# 将集群 RUN_ROOT 下的四个批次复制到 results/formal/
 python scripts/plot_report_figures.py
 ```
 
@@ -140,8 +140,8 @@ slack，并打印 `[screen]` 记录；Python 侧用同一容差复算同一份�
 
 | 批次 | 差异 | 处理 |
 |---|---|---|
-| `20261003_v6` 及更早 | 未启用行分类交叉检查，且一致性字段存在误报 | 不作为论文证据；其数值与当前批次在浮点精度内一致 |
-| 更早的 `v3`/`v4` 等 | 源码、模型或运行协议与当前版本不同 | 仅保留为历史诊断，见 `report/result_audit.md` |
+| 首个启用行分类交叉检查之前的批次 | 未启用该检查，且一致性字段存在误报 | 不作为论文证据；其数值与当前批次在浮点精度内一致 |
+| 更早的中间批次 | 源码、模型或运行协议与当前版本不同 | 仅保留为历史诊断，见 `report/result_audit.md` |
 
 以上历史目录已从 `results/` 移出并归档到工作区之外的备份包，不再随
 工作区保留。
@@ -165,9 +165,9 @@ sweep 的 solver 进程时间）分别为 $0.9896$、$0.9724$ 与 $1.0826$：符
 | `721ad10` | 图表标签中文化 | 无 |
 | `ab89946`、`0eb59a9` | 报告说明与第三幅图 | 无 |
 | `f534c66` | 复现记录与仓库边界说明 | 无 |
-| `f0f4104` | 图语义与验证门禁修订（v8 批次） | 无 |
+| `f0f4104` | 图语义与验证门禁修订 | 无 |
 | `e13706b` | 指纹行尾规范化与默认 run id | 指纹定义改变；数值不变 |
-| `ddf4abf` | 历史结果归档说明（产生 v9 数值） | — |
+| `ddf4abf` | 历史结果归档说明（产生当前正式数值） | — |
 
 复核时若发现后续提交上的重跑结果与论文数值不一致，应视为代码或环境发生
 了未记录的变化，而不是数值本身的性质。

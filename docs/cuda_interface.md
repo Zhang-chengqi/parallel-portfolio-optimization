@@ -211,6 +211,6 @@ block/Jacobi/POCS 近似，必须新增算法标识和单独误差审计。
 当前状态：
 
 1. exported-row group mapping 修正后的 CUDA 编译与运行已在集群完成；
-2. binding suite 的多候选回退已在 v7 跑通，两个 `(n, N)` 组合都找到
-   cut-required 实例；
-3. CUDA build provenance 与严格 manifest 在 v7 批次中已启用。
+2. binding suite 的多候选回退已在正式批次中跑通，两个 `(n, N)` 组合都
+   找到 cut-required 实例；
+3. CUDA build provenance 与严格 manifest 已在正式批次中启用。

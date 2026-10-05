@@ -130,7 +130,9 @@ def test_fingerprint_includes_data_and_excludes_temp():
     }
     assert "portfolio/data/ff1000_returns.csv" in relative_paths
     assert "scripts/build.py" in relative_paths
-    assert "scripts/cluster_validate.sh" in relative_paths
+    assert "scripts/cluster_validate.sh" not in relative_paths
+    assert "scripts/verify_run.py" not in relative_paths
+    assert "scripts/plot_report_figures.py" not in relative_paths
     assert all(not path.startswith("temp/") for path in relative_paths)
     assert all("/results/" not in f"/{path}/" for path in relative_paths)
     assert all(
