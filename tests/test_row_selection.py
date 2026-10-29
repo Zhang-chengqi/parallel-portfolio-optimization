@@ -3,6 +3,7 @@ import unittest
 import numpy as np
 
 from portfolio.methods.row_selection import (
+    binding_class_from_slack,
     classify_downside_slack,
     diagnose_downside_rows,
     update_active_downside,
@@ -11,6 +12,22 @@ from portfolio.solvers.full5_problem import build_full5
 
 
 class RowSelectionTests(unittest.TestCase):
+    def test_binding_class_requires_relaxed_violation(self):
+        self.assertEqual(
+            binding_class_from_slack(
+                np.asarray([-2e-4]),
+                tolerance=1e-5,
+            ),
+            "cut_required",
+        )
+        self.assertEqual(
+            binding_class_from_slack(
+                np.asarray([1e-6]),
+                tolerance=1e-5,
+            ),
+            "none",
+        )
+
     def test_classification_distinguishes_active_and_violated(self):
         slack = np.array([-2e-5, -1e-6, 0.0, 1e-6, 4e-5])
         result = classify_downside_slack(slack, tolerance=1e-5)

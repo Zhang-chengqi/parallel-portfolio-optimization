@@ -2,7 +2,7 @@
 
 **状态：** `in_progress`
 
-**当前阶段：** `Phase 2 / 8`
+**当前阶段：** `Phase 3 / 8`
 
 **最后更新：** 2026-10-29 16:00 Asia/Shanghai
 
@@ -16,7 +16,7 @@
 
 **最终代码提交：** 尚未冻结
 
-**当前活动任务：** Phase 2.3，验证 binding 判定和 cut-required 边界
+**当前活动任务：** Phase 3.1，审查并测试 MOSEK lifted-QP 参考求解器
 
 **当前阻塞：**
 
@@ -43,11 +43,11 @@
   - [x] 校验 launch/replay 不变量
   - [x] 扩展二进制 provenance
 
-- [ ] **Phase 2：模型 conformance 与实例协议**
+- [x] **Phase 2：模型 conformance 与实例协议**
   - [x] 固化原始五约束定义
   - [x] 固定 FF5 主实例
   - [x] 固定 multiperiod 和 binding 实例
-  - [ ] 记录 `A_i` 建模选择和敏感性实验
+  - [x] 记录 `A_i` 建模选择和敏感性实验
 
 - [ ] **Phase 3：求解器实现**
   - [ ] MOSEK 参考求解器
@@ -115,6 +115,10 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - Phase 2.2：新增 `portfolio/data/instance_manifest.json` 与 `portfolio/instances.py`，固定 conformance、main n=1000、multiperiod n=100、binding n=20 的参数。
 - Phase 2.2：新增 `conformance` profile，覆盖 n=5/10/20 与 N=1/3；`main` profile 的 MOSEK、原始 cuOSQP、GPU 和 timing 均读取同一 n=1000 参数。
 - Phase 2.2 完整回归：`python -m pytest -q` 为 `172 passed`，12 条既有 NumPy 弃用警告。
+- Phase 2.3：`binding_class_from_slack` 统一判定 `cut_required`；relaxed slack `-2e-4` 判为需要 cut，`+1e-6` 判为 none。
+- Phase 2.3：非对角风险敏感性覆盖 n=20/100、N=3；每块 `A_i` 正定，目标块与 `P` 一致，参考点 zero violation。
+- Phase 2.3：`report/result_audit.md` 已删除旧 `d94d6d4` 当前结论，只保留历史材料边界和新正式结果门禁。
+- Phase 2 完整回归：`python -m pytest -q` 为 `174 passed`，12 条既有 NumPy 弃用警告；`compileall` 通过。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
@@ -147,9 +151,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 
 ## 下一步
 
-1. 检查 `row_selection.classify_downside_slack` 与 binding scan 的现有判定。
-2. 为 relaxed slack `-2e-4`、`+1e-6` 和 active tolerance 边界补测试。
-3. 固化 `cut_required` 的 CSV/JSON 字段和失败返回行为。
+1. 审查 `full5_reference.mosek_solve` 对 P、A、自由界和状态码的映射。
+2. 添加 mocked MOSEK task 接口测试，验证下三角和非零只提交一次。
+3. 统一 reference 返回结构并检查求解后的原始目标、violation 和分解残差。
 
 ## 最终记录字段
 

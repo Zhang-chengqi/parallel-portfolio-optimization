@@ -73,6 +73,15 @@
       "target_cut_fraction": 0.02,
       "max_candidates": 8,
       "selection_requirement": "at least one downside row violates the relaxed solution by more than 1e-5"
+    },
+    "risk_sensitivity_n20_n100": {
+      "purpose": "non-diagonal positive-definite risk-matrix sensitivity",
+      "points": [
+        {"n": 20, "N": 3, "seed": 920},
+        {"n": 100, "N": 3, "seed": 1000}
+      ],
+      "risk_matrix": "diag(0.02,0.03,0.04) + 0.01 u_i u_i^T",
+      "risk_gamma": 1.0
     }
   }
 }

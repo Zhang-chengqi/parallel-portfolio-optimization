@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 from portfolio.methods.row_groups import full5_row_groups
-from portfolio.solvers.full5_problem import INF, build_full5
+from portfolio.solvers.full5_problem import INF, build_full5, max_violation
 
 
 def dense_row(matrix, index):
@@ -188,6 +188,47 @@ class ModelConformanceTests(unittest.TestCase):
                 self.assertAlmostEqual(
                     prob["u"][row_index], downside_budget[i, m]
                 )
+
+    def test_non_diagonal_risk_sensitivity_remains_positive_definite(self):
+        for n_assets in (20, 100):
+            rng = np.random.RandomState(900 + n_assets)
+            matrices = np.empty((n_assets, 3, 3))
+            for i in range(n_assets):
+                direction = rng.randn(3)
+                direction /= np.linalg.norm(direction)
+                base = np.diag([0.02, 0.03, 0.04])
+                matrices[i] = base + 0.01 * np.outer(
+                    direction, direction
+                )
+
+            prob = build_full5(
+                n_assets,
+                N=3,
+                risk_matrices=matrices,
+            )
+
+            for matrix in prob["risk_matrices"]:
+                self.assertGreater(
+                    float(np.linalg.eigvalsh(matrix).min()), 0.0
+                )
+            P = prob["P"].toarray()[: 3 * n_assets, : 3 * n_assets]
+            for i in range(n_assets):
+                columns = [m * n_assets + i for m in range(3)]
+                np.testing.assert_allclose(
+                    P[np.ix_(columns, columns)],
+                    2.0 * matrices[i],
+                    rtol=0.0,
+                    atol=2e-8,
+                )
+            self.assertEqual(
+                max_violation(
+                    prob["x0"],
+                    prob["A"],
+                    prob["l"],
+                    prob["u"],
+                ),
+                0.0,
+            )
 
 
 if __name__ == "__main__":

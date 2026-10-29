@@ -45,6 +45,15 @@ def classify_downside_slack(
     )
 
 
+def binding_class_from_slack(
+    slack: np.ndarray,
+    tolerance: float,
+) -> str:
+    """Classify a relaxed solution as requiring cuts or not."""
+    diagnostics = classify_downside_slack(slack, tolerance)
+    return "cut_required" if diagnostics.violated.size else "none"
+
+
 def diagnose_downside_rows(
     prob,
     x: np.ndarray,

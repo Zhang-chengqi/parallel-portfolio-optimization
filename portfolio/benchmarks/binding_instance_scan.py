@@ -24,6 +24,7 @@ from portfolio.benchmarks.full5_reference import (  # noqa: E402
     mosek_solve,
     relaxed_downside_problem,
 )
+from portfolio.methods.row_selection import binding_class_from_slack  # noqa: E402
 from portfolio.solvers.full5_problem import (  # noqa: E402
     build_full5,
     downside_slacks_in_row_order,
@@ -202,9 +203,10 @@ def main() -> int:
                                         original_objective(prob, relaxed["x"])
                                     )
                                     row["binding_class"] = (
-                                        "none"
-                                        if cut_rows == 0
-                                        else "cut_required"
+                                        binding_class_from_slack(
+                                            relaxed_slack,
+                                            args.active_tol,
+                                        )
                                     )
                                 writer.writerow(row)
                                 handle.flush()

@@ -59,6 +59,13 @@ class InstanceManifestTests(unittest.TestCase):
         )
         self.assertEqual(families["binding_n20"]["ns"], [20])
         self.assertEqual(families["binding_n20"]["periods"], [1, 3])
+        self.assertEqual(
+            families["risk_sensitivity_n20_n100"]["points"],
+            [
+                {"n": 20, "N": 3, "seed": 920},
+                {"n": 100, "N": 3, "seed": 1000},
+            ],
+        )
 
 
 if __name__ == "__main__":
