@@ -620,6 +620,62 @@ __global__ void project_nonneg_kernel(c_float* x, c_float* p,
     }
 }
 
+/* Enforce the exact nonnegative decompositions after coupled halfspace
+ * projections.  A tight global budget can move w after the equality step;
+ * restoring s/q here prevents Dykstra from stalling with zero slacks and a
+ * persistent equality residual. */
+__global__ void sync_decomposition_kernel(c_float* x,
+                                          c_float* p_eq,
+                                          const c_float* v,
+                                          const c_int* pair_i,
+                                          const c_int* pair_j,
+                                          c_int n_assets,
+                                          c_int n_periods,
+                                          c_int n_pairs,
+                                          c_int off_w,
+                                          c_int off_sp,
+                                          c_int off_sm,
+                                          c_int off_qp,
+                                          c_int off_qm) {
+    c_int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    c_int total_s = n_assets * n_periods;
+    if (idx < total_s) {
+        c_int m = idx / n_assets;
+        c_int i = idx - m * n_assets;
+        c_int isp = off_sp + idx;
+        c_int ism = off_sm + idx;
+        c_float d = x[off_w + idx] - v[i];
+        c_float ysp = x[isp] + p_eq[isp];
+        c_float ysm = x[ism] + p_eq[ism];
+        c_float xsp = fmax_local(d, c_float(0.0));
+        c_float xsm = fmax_local(-d, c_float(0.0));
+        p_eq[isp] = ysp - xsp;
+        p_eq[ism] = ysm - xsm;
+        x[isp] = xsp;
+        x[ism] = xsm;
+    }
+
+    c_int total_q = n_pairs * n_periods;
+    if (idx < total_q) {
+        c_int m = idx / n_pairs;
+        c_int k = idx - m * n_pairs;
+        c_int i = pair_i[k];
+        c_int j = pair_j[k];
+        c_int iqp = off_qp + idx;
+        c_int iqm = off_qm + idx;
+        c_float d = x[off_w + m * n_assets + i] -
+                    x[off_w + m * n_assets + j];
+        c_float yqp = x[iqp] + p_eq[iqp];
+        c_float yqm = x[iqm] + p_eq[iqm];
+        c_float xqp = fmax_local(d, c_float(0.0));
+        c_float xqm = fmax_local(-d, c_float(0.0));
+        p_eq[iqp] = yqp - xqp;
+        p_eq[iqm] = yqm - xqm;
+        x[iqp] = xqp;
+        x[iqm] = xqm;
+    }
+}
+
 /* Maximum violation of the current z against the exported projection sets. */
 __global__ void projection_violation_kernel(const c_float* z,
                                             const int32_t* G_ptr,
@@ -1215,6 +1271,14 @@ int main(int argc, char** argv) {
         project_nonneg_kernel<<<grid, block, 0, stream>>>(
             d_z, d_corr_nn, nonneg_start, nonneg_count, nv);
         if (do_profile) profile.record(6);
+        c_int sync_blocks = std::max(
+            (nv - nonneg_start + block - 1) / block,
+            1
+        );
+        sync_decomposition_kernel<<<sync_blocks, block, 0, stream>>>(
+            d_z, d_corr_eq, d_v, d_pair_i, d_pair_j,
+            n_assets, n_periods, n_pairs,
+            off_w, off_sp, off_sm, off_qp, off_qm);
     };
 
     cudaStream_t graph_stream = nullptr;

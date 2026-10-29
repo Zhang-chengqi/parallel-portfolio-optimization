@@ -131,6 +131,14 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - Phase 4.1：verifier 校验 schema 完整、方法名合法并有数据行；`full5_summary` 与 registry 测试共 `27 passed`。
 - Phase 4.2 本地回归：完整 pytest 为 `190 passed`，12 条既有 NumPy 弃用警告；`compileall` 通过。
 - Phase 4.2 preflight 扩展：新增 Ubuntu、CUDA 12.2、GPU 可见性、RUN_ROOT 写权限与剩余空间检查；preflight 单测 `3 passed`。
+- 集群环境：Ubuntu 20.04.6 LTS、CUDA 12.2.91、Python 3.10.21（`dyan`）、MOSEK 11.2.4、RTX 4090 24 GiB、RUN_ROOT 可用 768 GiB。
+- 集群 clone：`/home/zcq/src/parallel-portfolio-optimization-8efe453`，干净 HEAD `283b1c63167513559ec67f8055c7773cbfad808a`；远端 pytest `190 passed`、compileall 和 pyflakes 通过。
+- 正式 conformance run：`conformance_283b1c6`；n=5/10/20、N=1/3 的 MOSEK 与 GPU 全部 completed；严格 `verify_run.py` 已通过。
+- 正式 main run：`main_283b1c6` 进行中。MOSEK n=1000 完成 10 次，`58.621301 +- 6.476860 s`；原始 cuOSQP 记录 `maximum iterations reached`，20,000 iter，`278.570 s`，violation 和 gap 均失败；GPU 10 次重复仍在运行。
+- `main_283b1c6` 最终无效：GPU step 为 `max_outer`，10 次均值 `189.788 +- 27.095 s`、valid=0、violation=`2e-4`、obj gap=`1.429e-1`；summary 正确拒绝该输入。该批次仅作为诊断，不作为正式证据。
+- 根因：n=1000 round 0 的 `s_plus-s_minus=w-v` residual 从第 100 次 sweep 起固定为 `2e-4`；global 预算把 w 降低后，Dykstra 将共享 slack 裁剪为零，形成不满足等式分解的固定点。
+- 修复：CUDA sweep 末尾新增 exact nonnegative decomposition synchronization，并同步 equality correction；Windows CUDA single/double 编译通过。
+- 修复后 n=1000 exact CG 诊断：round 0 加 1000 条不满足 downside 行，round 1 收敛为 `max_violation=2.287e-14`、`obj=-6.9999594129e-1`、`obj_gap` 通过；round 1 solver process 约 `2.38 s`。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
@@ -163,9 +171,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 
 ## 下一步
 
-1. 将当前干净 commit 归档并解压到集群 `/home/zcq`。
-2. 在 GPU 节点加载 CUDA 12.2 与 `dyan`，运行集群 preflight。
-3. preflight 通过后启动 conformance、main、persistent、multiperiod、binding 和 graph 批次。
+1. 提交并重新同步 slack 修复，重建集群 CUDA binary。
+2. 重新运行 conformance、main、persistent、multiperiod、binding 和 graph 正式批次。
+3. 对每个正式 run 执行严格 verifier 和 cluster audit。
 
 ## 最终记录字段
 
