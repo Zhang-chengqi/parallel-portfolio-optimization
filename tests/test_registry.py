@@ -13,7 +13,6 @@ from scripts.run_all import (
     selected_steps,
 )
 from scripts.verify_run import full5_csv_gate_errors, verify_run
-from portfolio.benchmarks.full5_summary import COMPARISON_HEADER
 
 
 def test_full5_plot_dependency_closure_is_complete():
