@@ -16,7 +16,7 @@
 
 **最终代码提交：** 尚未冻结
 
-**当前活动任务：** Phase 2.1，固化原始五约束模型并补充 conformance 断言
+**当前活动任务：** Phase 2.2，固定主实例、多期实例和 binding 实例参数
 
 **当前阻塞：**
 
@@ -44,7 +44,7 @@
   - [x] 扩展二进制 provenance
 
 - [ ] **Phase 2：模型 conformance 与实例协议**
-  - [ ] 固化原始五约束定义
+  - [x] 固化原始五约束定义
   - [ ] 固定 FF5 主实例
   - [ ] 固定 multiperiod 和 binding 实例
   - [ ] 记录 `A_i` 建模选择和敏感性实验
@@ -106,6 +106,10 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - Phase 1.5 绿灯：`tests/test_provenance.py` 为 `4 passed`，`tests/test_registry.py` 为 `20 passed`。
 - Phase 1.5 build metadata：`cuosqp/build/build_metadata.json` 已记录 `solver_cli_gpu`、`solver_cli_double`、`full5_gpu_solver_single`、`full5_gpu_solver_double` 的 variant、路径、大小与 SHA256。
 - Phase 1 完整回归：`python -m pytest -q` 为 `159 passed`，12 条既有 NumPy 弃用警告；`compileall` 通过。
+- Phase 2.1：已从 6 页 `sol_constraints.pdf` 核对目标、约束 (1)--(5)、P' 辅助变量和等价性证明。
+- Phase 2.1：新增 `tests/test_model_conformance.py`，逐项断言 (1)--(3)、目标符号、(4a)/(4b)、(5) 的显式行矩阵。
+- Phase 2.1 conformance 测试发现并修复 `u_ref` 被约束上界 `u` 覆盖的问题；当前实例明确记录 `reference_policy=common_v_u`、`v=u_ref=w0`。
+- Phase 2.1 验证：`tests/test_model_conformance.py tests/test_full5_problem.py tests/test_full5_export.py` 共 `33 passed`；`compileall` 通过。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
@@ -138,9 +142,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 
 ## 下一步
 
-1. 对照原始题面和 `docs/model_conformance.md` 检查五类约束的变量、符号和系数。
-2. 为每类约束补充显式小矩阵测试，先运行并确认任何未文档化差异。
-3. 更新模型文档和代码注释，再进入固定实例协议。
+1. 检查 `gen_ff1000.py`、实例构建入口和 FF5 数据的当前 seed/窗口/预算。
+2. 固定 conformance、FF5 主实例、multiperiod 和 binding 四类实例参数及数据哈希。
+3. 为 seed 隔离、有限数据和参考点可行性补测试。
 
 ## 最终记录字段
 

@@ -12,7 +12,10 @@ This module keeps the full sol_constraints.pdf structure:
   not specify the numerical construction of ``A_i``; when no matrices are
   supplied this builder uses ``A_i = var(r_i) I_N`` as a documented,
   positive-semidefinite default.  It never identifies alpha_i with the
-  constraint (3) return vector r_i.
+  constraint (3) return vector r_i.  The PDF permits separate references
+  ``v_i`` in the objective and ``u_i`` in constraints (4)-(5).  This builder
+  uses the explicit instance policy ``v_i = u_i = w0`` so the same exact
+  positive/negative decomposition can be shared by both groups.
 
   Objective and constraint coefficients may similarly be scalars, per-asset
   vectors, per-pair vectors, or period-indexed matrices.  They are normalized
@@ -264,8 +267,10 @@ def build_full5(
         raise ValueError("risk_gamma must be finite and nonnegative")
 
     w0 = np.ones(n, dtype=float) / n
+    # The lifted layout has one shared deviation decomposition. Sharing it is
+    # exact for the documented instance policy v_i = u_i = w0.
     v = w0.copy()
-    u = w0.copy()
+    u_ref = w0.copy()
 
     Pairs = n * (n - 1) // 2
     n_w = n * N
@@ -508,8 +513,8 @@ def build_full5(
         add([(col, 1.0)], 0.0, INF)
 
     A = sp.csr_matrix((vals, (rows, cols)), shape=(len(lb), nv)).tocsc()
-    l = np.asarray(lb, dtype=float)
-    u = np.asarray(ub, dtype=float)
+    lower = np.asarray(lb, dtype=float)
+    upper = np.asarray(ub, dtype=float)
 
     x0 = np.zeros(nv, dtype=float)
     for m in range(N):
@@ -520,8 +525,8 @@ def build_full5(
         "P": P,
         "q": q,
         "A": A,
-        "l": l,
-        "u": u,
+        "l": lower,
+        "u": upper,
         "n": nv,
         "m": A.shape[0],
         "n_assets": n,
@@ -529,7 +534,8 @@ def build_full5(
         "Pairs": Pairs,
         "w0": w0,
         "v": v,
-        "u_ref": u,
+        "u_ref": u_ref,
+        "reference_policy": "common_v_u",
         "r": r,
         "mu": mu,
         "Sigma": Sigma,
