@@ -5,12 +5,38 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import os
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from portfolio.paths import output_path, results_dir
+from portfolio.provenance import collect_build_provenance
+
+
+COMPARISON_HEADER = [
+    "instance_id",
+    "n",
+    "N",
+    "seed",
+    "method",
+    "status",
+    "requested_runs",
+    "valid_runs",
+    "wall_s",
+    "ci95_low",
+    "ci95_high",
+    "obj",
+    "obj_gap",
+    "max_violation",
+    "decomp_s_res",
+    "decomp_q_res",
+    "cuda_arch",
+    "build_sha256",
+    "run_id",
+]
 
 
 def load(path):
@@ -69,6 +95,160 @@ def summary_input_errors(ref_rows, gpu_rows, baseline_rows, periods=None):
     return errors, reference, gpu, original
 
 
+def _float_text(value, digits=10):
+    if value in (None, "", "N/A"):
+        return ""
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if not math.isfinite(parsed):
+        return ""
+    return f"{parsed:.{digits}e}"
+
+
+def _time_ci95(mean, std, runs):
+    if mean in (None, "", "N/A") or std in (None, "", "N/A"):
+        return "", ""
+    mean = float(mean)
+    std = float(std)
+    runs = int(runs)
+    if runs < 2 or not math.isfinite(mean) or not math.isfinite(std):
+        return "", ""
+    half = 1.96 * std / math.sqrt(runs)
+    return f"{mean - half:.6f}", f"{mean + half:.6f}"
+
+
+def build_comparison_rows(
+    reference,
+    gpu,
+    original,
+    *,
+    run_id,
+    seed,
+    cuda_arch,
+    binary_hashes,
+):
+    """Merge the three raw result tables into canonical long-form rows."""
+    rows = []
+    for key in sorted(reference, key=lambda item: (item[1], item[0])):
+        N, n = key
+        r = reference[key]
+        g = gpu[key]
+        o = original.get(key)
+        instance_id = f"full5_n{n}_N{N}_s{seed}"
+
+        mosek_runs = int(r.get("mosek_runs", 1))
+        ci_low, ci_high = _time_ci95(
+            r.get("mosek_s"),
+            r.get("mosek_s_std"),
+            mosek_runs,
+        )
+        rows.append(
+            {
+                "instance_id": instance_id,
+                "n": n,
+                "N": N,
+                "seed": seed,
+                "method": "mosek",
+                "status": r.get("run_status", "completed"),
+                "requested_runs": mosek_runs,
+                "valid_runs": mosek_runs,
+                "wall_s": f"{float(r['mosek_s']):.6f}",
+                "ci95_low": ci_low,
+                "ci95_high": ci_high,
+                "obj": _float_text(
+                    r.get("original_obj", r.get("mosek_obj"))
+                ),
+                "obj_gap": "0.0000000000e+00",
+                "max_violation": _float_text(r.get("max_violation")),
+                "decomp_s_res": _float_text(r.get("s_decomp_res")),
+                "decomp_q_res": _float_text(r.get("q_decomp_res")),
+                "cuda_arch": cuda_arch,
+                "build_sha256": binary_hashes.get("mosek", ""),
+                "run_id": run_id,
+            }
+        )
+
+        original_wall = "" if o is None else _float_text(o.get("cu_s"), 6)
+        original_ci_low, original_ci_high = _time_ci95(
+            None if o is None else o.get("cu_s"),
+            None,
+            1,
+        )
+        rows.append(
+            {
+                "instance_id": instance_id,
+                "n": n,
+                "N": N,
+                "seed": seed,
+                "method": "original_cuosqp",
+                "status": (
+                    "not_run"
+                    if o is None
+                    else o.get("run_status", o.get("status", "unknown"))
+                ),
+                "requested_runs": 1,
+                "valid_runs": (
+                    int(o.get("run_status") == "completed")
+                    if o is not None
+                    else 0
+                ),
+                "wall_s": original_wall,
+                "ci95_low": original_ci_low,
+                "ci95_high": original_ci_high,
+                "obj": "" if o is None else _float_text(o.get("cu_obj")),
+                "obj_gap": "" if o is None else _float_text(o.get("obj_gap")),
+                "max_violation": (
+                    "" if o is None else _float_text(o.get("max_violation"))
+                ),
+                "decomp_s_res": "",
+                "decomp_q_res": "",
+                "cuda_arch": cuda_arch,
+                "build_sha256": binary_hashes.get("original_cuosqp", ""),
+                "run_id": run_id,
+            }
+        )
+
+        gpu_runs = int(g.get("runs", 1))
+        gpu_valid = int(float(g.get("valid_runs", gpu_runs)))
+        gpu_ci_low, gpu_ci_high = _time_ci95(
+            g.get("time_mean_s"),
+            g.get("time_std_s"),
+            gpu_runs,
+        )
+        rows.append(
+            {
+                "instance_id": instance_id,
+                "n": n,
+                "N": N,
+                "seed": seed,
+                "method": "structured_cuosqp",
+                "status": g.get(
+                    "solver_status",
+                    g.get("status", "unknown"),
+                ),
+                "requested_runs": gpu_runs,
+                "valid_runs": gpu_valid,
+                "wall_s": f"{float(g['time_mean_s']):.6f}",
+                "ci95_low": gpu_ci_low,
+                "ci95_high": gpu_ci_high,
+                "obj": _float_text(g.get("obj")),
+                "obj_gap": _float_text(g.get("obj_gap")),
+                "max_violation": _float_text(g.get("max_violation")),
+                "decomp_s_res": "",
+                "decomp_q_res": "",
+                "cuda_arch": cuda_arch,
+                "build_sha256": binary_hashes.get(
+                    "structured_cuosqp",
+                    "",
+                ),
+                "run_id": run_id,
+            }
+        )
+    return rows
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--ref", default=None)
@@ -76,6 +256,9 @@ def main(argv=None):
     parser.add_argument("--baseline", default=None)
     parser.add_argument("--N", type=int, default=None)
     parser.add_argument("--out", default=None)
+    parser.add_argument("--comparison-out", default=None)
+    parser.add_argument("--run-id", default=None)
+    parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args(argv)
 
     base = results_dir("portfolio")
@@ -83,6 +266,10 @@ def main(argv=None):
     gpu_path = args.gpu or str(base / "full5_gpu_structured.csv")
     baseline_path = args.baseline or str(base / "full5_cuosqp_baseline.csv")
     out = args.out or str(output_path("full5_summary.csv"))
+    comparison_out = (
+        args.comparison_out
+        or str(Path(out).with_name("full5_comparison.csv"))
+    )
 
     try:
         ref_rows = load(ref_path)
@@ -152,6 +339,40 @@ def main(argv=None):
                 ]
             )
     print("Saved %s" % out)
+
+    provenance = collect_build_provenance()
+    metadata = provenance.get("metadata") or {}
+    binaries = provenance.get("binaries") or {}
+    run_id = args.run_id or os.environ.get("DYAN_RUN_ID", "")
+    comparison_rows = build_comparison_rows(
+        ref,
+        gpu,
+        original,
+        run_id=run_id,
+        seed=args.seed,
+        cuda_arch=str(metadata.get("cuda_arch") or ""),
+        binary_hashes={
+            "mosek": "",
+            "original_cuosqp": (
+                (binaries.get("solver_cli_double") or {}).get("sha256", "")
+            ),
+            "structured_cuosqp": (
+                (binaries.get("full5_gpu_solver_double") or {}).get(
+                    "sha256", ""
+                )
+            ),
+        },
+    )
+    with open(
+        comparison_out,
+        "w",
+        newline="",
+        encoding="utf-8",
+    ) as handle:
+        writer = csv.DictWriter(handle, fieldnames=COMPARISON_HEADER)
+        writer.writeheader()
+        writer.writerows(comparison_rows)
+    print("Saved %s" % comparison_out)
     return 0
 
 

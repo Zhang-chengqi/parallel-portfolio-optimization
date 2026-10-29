@@ -15,6 +15,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from experiments.registry import EXPERIMENTS
+from portfolio.benchmarks.full5_summary import COMPARISON_HEADER
 from portfolio.provenance import (
     PROVENANCE_BINARIES,
     build_binary_consistency_errors,
@@ -68,6 +69,46 @@ def full5_csv_gate_errors(run_dir: Path) -> list[str]:
         else:
             if not rows:
                 errors.append("full5_summary.csv has no comparison rows")
+
+    comparison_path = portfolio / "full5_comparison.csv"
+    if comparison_path.is_file():
+        try:
+            with comparison_path.open(
+                encoding="utf-8-sig",
+                newline="",
+            ) as handle:
+                reader = csv.DictReader(handle)
+                fieldnames = reader.fieldnames or []
+                rows = list(reader)
+        except (OSError, csv.Error) as exc:
+            errors.append(f"cannot read full5_comparison.csv: {exc}")
+        else:
+            missing = sorted(set(COMPARISON_HEADER) - set(fieldnames))
+            if missing:
+                errors.append(
+                    "full5_comparison.csv: missing columns "
+                    + ", ".join(missing)
+                )
+            elif not rows:
+                errors.append("full5_comparison.csv has no method rows")
+            else:
+                allowed = {
+                    "mosek",
+                    "original_cuosqp",
+                    "structured_cuosqp",
+                }
+                bad_methods = sorted(
+                    {
+                        str(row.get("method", ""))
+                        for row in rows
+                        if row.get("method") not in allowed
+                    }
+                )
+                if bad_methods:
+                    errors.append(
+                        "full5_comparison.csv has unknown method(s): "
+                        + ", ".join(bad_methods)
+                    )
     return errors
 
 
@@ -228,6 +269,7 @@ def verify_run(
             "full5_gpu_structured.csv",
             "full5_cuosqp_baseline.csv",
             "full5_summary.csv",
+            "full5_comparison.csv",
         ):
             if not (run_dir / "portfolio" / name).is_file():
                 errors.append(f"formal comparison is missing portfolio/{name}")

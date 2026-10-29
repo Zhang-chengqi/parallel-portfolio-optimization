@@ -13,6 +13,7 @@ from scripts.run_all import (
     selected_steps,
 )
 from scripts.verify_run import full5_csv_gate_errors, verify_run
+from portfolio.benchmarks.full5_summary import COMPARISON_HEADER
 
 
 def test_full5_plot_dependency_closure_is_complete():
@@ -389,6 +390,20 @@ def test_full5_csv_gate_rejects_partial_gpu_rows(tmp_path):
 
     assert any(
         "full5_gpu_structured.csv" in error and "partial_accuracy" in error
+        for error in errors
+    )
+
+
+def test_full5_csv_gate_checks_canonical_comparison_schema(tmp_path):
+    portfolio = tmp_path / "portfolio"
+    portfolio.mkdir()
+    comparison = portfolio / "full5_comparison.csv"
+    comparison.write_text("n,method\n5,mosek\n", encoding="utf-8")
+
+    errors = full5_csv_gate_errors(tmp_path)
+
+    assert any(
+        error.startswith("full5_comparison.csv: missing columns")
         for error in errors
     )
 

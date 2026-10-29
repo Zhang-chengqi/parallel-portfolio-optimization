@@ -1012,6 +1012,8 @@ def profile_steps(
                     "portfolio.benchmarks.full5_summary",
                     "--out",
                     result_file(run_dir, "full5_summary.csv"),
+                    "--comparison-out",
+                    result_file(run_dir, "full5_comparison.csv"),
                 ),
             ),
         ]

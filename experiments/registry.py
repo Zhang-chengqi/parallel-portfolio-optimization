@@ -113,7 +113,10 @@ EXPERIMENTS: dict[str, Experiment] = {
     ),
     "full5_summary": Experiment(
         "full5_summary", "full5", "Summary of full-five-constraint results",
-        outputs=("portfolio/full5_summary.csv",),
+        outputs=(
+            "portfolio/full5_summary.csv",
+            "portfolio/full5_comparison.csv",
+        ),
         depends_on=("full5_reference", "full5_baseline", "full5_gpu"),
     ),
     "full5_constraint_generation": Experiment(
