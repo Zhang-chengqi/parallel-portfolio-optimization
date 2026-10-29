@@ -142,6 +142,9 @@ def main():
     parser.add_argument("--ns", default="10,20,30,50,100")
     parser.add_argument("--N", type=int, default=1)
     parser.add_argument("--a5pair", type=float, default=0.05)
+    parser.add_argument("--downside-budget", type=float, default=None)
+    parser.add_argument("--global-budget-low", type=float, default=None)
+    parser.add_argument("--global-budget-high", type=float, default=None)
     parser.add_argument("--runs", type=int, default=10)
     parser.add_argument("--warmup", type=int, default=1)
     parser.add_argument("--large-n-threshold", type=int, default=100)
@@ -155,6 +158,12 @@ def main():
         raise ValueError("--runs must be at least 1")
     if args.warmup < 0:
         raise ValueError("--warmup must be nonnegative")
+    if (args.global_budget_low is None) != (
+        args.global_budget_high is None
+    ):
+        parser.error(
+            "set both --global-budget-low and --global-budget-high"
+        )
 
     ns = [int(x) for x in args.ns.split(",") if x]
     out = args.out or str(output_path("full5_reference.csv"))
@@ -179,7 +188,20 @@ def main():
                 else args.warmup
             )
             print("\n" + "=" * 60 + "\nfull5 n=%d N=%d" % (n, args.N))
-            prob = build_full5(n, N=args.N, a5pair=args.a5pair)
+            prob = build_full5(
+                n,
+                N=args.N,
+                a5pair=args.a5pair,
+                downside_budget=args.downside_budget,
+                global_budget=(
+                    None
+                    if args.global_budget_low is None
+                    else (
+                        args.global_budget_low,
+                        args.global_budget_high,
+                    )
+                ),
+            )
             x0_viol = max_violation(prob["x0"], prob["A"], prob["l"], prob["u"])
             print(
                 "  vars=%d cons=%d nnz_A=%d pairs=%d a5pair=%.4g"

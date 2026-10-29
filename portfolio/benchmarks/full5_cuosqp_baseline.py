@@ -41,6 +41,11 @@ def solve_reference(prob):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ns", default="2,3,5,10,20,30,50")
+    parser.add_argument("--N", type=int, default=1)
+    parser.add_argument("--a5pair", type=float, default=0.05)
+    parser.add_argument("--downside-budget", type=float, default=None)
+    parser.add_argument("--global-budget-low", type=float, default=None)
+    parser.add_argument("--global-budget-high", type=float, default=None)
     parser.add_argument("--timeout", type=float, default=60.0)
     parser.add_argument("--rho", type=float, default=1.0)
     parser.add_argument("--sigma", type=float, default=1.0)
@@ -48,6 +53,12 @@ def main():
     parser.add_argument("--out", default=None)
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
+    if (args.global_budget_low is None) != (
+        args.global_budget_high is None
+    ):
+        parser.error(
+            "set both --global-budget-low and --global-budget-high"
+        )
 
     ns = [int(x) for x in args.ns.split(",") if x]
     out = args.out or str(output_path("full5_cuosqp_baseline.csv"))
@@ -65,7 +76,20 @@ def main():
                 print("\nSkipping completed full5 baseline n=%d" % n)
                 continue
             print("\n" + "=" * 60 + "\nfull5 cuosqp baseline n=%d" % n)
-            prob = build_full5(n)
+            prob = build_full5(
+                n,
+                N=args.N,
+                a5pair=args.a5pair,
+                downside_budget=args.downside_budget,
+                global_budget=(
+                    None
+                    if args.global_budget_low is None
+                    else (
+                        args.global_budget_low,
+                        args.global_budget_high,
+                    )
+                ),
+            )
             print(
                 "  vars=%d cons=%d nnz_A=%d pairs=%d"
                 % (prob["n"], prob["m"], prob["A"].nnz, prob["Pairs"])

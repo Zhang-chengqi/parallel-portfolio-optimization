@@ -120,8 +120,56 @@ def test_multiperiod_profile_runs_n1_and_n3(tmp_path):
     assert periods == ["1", "3"]
     n1 = steps[0].command
     n3 = steps[1].command
-    assert n1[n1.index("--global-budget-high") + 1] == "0.90"
-    assert n3[n3.index("--global-budget-high") + 1] == "2.70"
+    assert float(n1[n1.index("--global-budget-high") + 1]) == 0.90
+    assert float(n3[n3.index("--global-budget-high") + 1]) == 2.70
+
+
+def test_conformance_profile_covers_declared_n_and_periods(tmp_path):
+    steps = profile_steps("conformance", tmp_path)
+    assert [step.name for step in steps] == [
+        "conformance_reference_N1",
+        "conformance_gpu_N1",
+        "conformance_reference_N3",
+        "conformance_gpu_N3",
+    ]
+    for step in steps:
+        command = step.command
+        assert command[command.index("--ns") + 1] == "5,10,20"
+        expected_periods = "1" if step.name.endswith("N1") else "3"
+        period_flag = (
+            "--N"
+            if step.name.startswith("conformance_reference")
+            else "--periods"
+        )
+        assert command[command.index(period_flag) + 1] == expected_periods
+
+
+def test_main_profile_uses_pinned_n1000_instance(tmp_path):
+    steps = {
+        step.name: step
+        for step in profile_steps(
+            "main",
+            tmp_path,
+            dry_run=True,
+            include_plots=False,
+        )
+    }
+    for name in ("full5_reference", "full5_gpu"):
+        command = steps[name].command
+        assert command[command.index("--ns") + 1] == "1000"
+        period_flag = "--N" if name == "full5_reference" else "--periods"
+        assert command[command.index(period_flag) + 1] == "1"
+        assert command[command.index("--global-budget-low") + 1] == "0.0"
+        assert command[command.index("--global-budget-high") + 1] == "0.8"
+        assert command[command.index("--downside-budget") + 1] == "0.000201"
+        assert command[command.index("--a5pair") + 1] == "0.05"
+
+    baseline = steps["full5_baseline"].command
+    assert baseline[baseline.index("--ns") + 1] == "1000"
+    assert baseline[baseline.index("--N") + 1] == "1"
+    assert baseline[baseline.index("--global-budget-high") + 1] == "0.8"
+    assert baseline[baseline.index("--downside-budget") + 1] == "0.000201"
+    assert baseline[baseline.index("--a5pair") + 1] == "0.05"
 
 
 def test_cluster_validation_script_covers_required_profiles():

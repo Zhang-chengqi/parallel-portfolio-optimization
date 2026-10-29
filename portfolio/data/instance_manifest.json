@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "reference_policy": "common_v_u",
+  "source_data": {
+    "ff5": {
+      "path": "portfolio/data/FF5_Monthly.csv",
+      "window_months": 240,
+      "sha256_normalized": "53585f1413618587a26066ffcf3ee73dc1478b0a6ce70c81ba41e767bd6db4be"
+    },
+    "generated_returns": {
+      "path": "portfolio/data/ff1000_returns.csv",
+      "generator": "portfolio.utils.gen_ff1000",
+      "n_assets": 1000,
+      "months": 240,
+      "seed": 42,
+      "sha256_normalized": "e9c7e07215b652795b49bdc5076b9b10b80ecdf75c2dadcb96ed7d87278f1630"
+    }
+  },
+  "defaults": {
+    "risk_matrix": "A_i = max(var(r_i), 1e-12) I_N",
+    "v": "w0",
+    "u": "w0",
+    "kappa_dev": 0.5,
+    "kappa_pair": 0.15
+  },
+  "families": {
+    "conformance_small": {
+      "purpose": "small-matrix and solver conformance",
+      "seed": 42,
+      "points": [
+        {"n": 5, "N": 1, "seed": 42},
+        {"n": 5, "N": 3, "seed": 42},
+        {"n": 10, "N": 1, "seed": 42},
+        {"n": 10, "N": 3, "seed": 42},
+        {"n": 20, "N": 1, "seed": 42},
+        {"n": 20, "N": 3, "seed": 42}
+      ]
+    },
+    "main_ff5_n1000": {
+      "purpose": "main original-versus-improved solver comparison",
+      "points": [
+        {"n": 1000, "N": 1, "seed": 42}
+      ],
+      "global_budget_low": 0.0,
+      "global_budget_high": 0.80,
+      "downside_budget": 0.000201,
+      "a5pair": 0.05
+    },
+    "multiperiod_n100": {
+      "purpose": "single-period versus three-period full-model check",
+      "points": [
+        {"n": 100, "N": 1, "seed": 42},
+        {"n": 100, "N": 3, "seed": 42}
+      ],
+      "global_budget_low": 0.0,
+      "global_budget_high": {
+        "1": 0.90,
+        "3": 2.70
+      },
+      "downside_budget": 0.01,
+      "a5pair": 0.05
+    },
+    "binding_n20": {
+      "purpose": "exact constraint-generation stress instance",
+      "ns": [20],
+      "periods": [1, 3],
+      "seed": 42,
+      "a5pair": 0.05,
+      "alpha_spreads": [3, 5],
+      "downside_budgets": [0.002, 0.01],
+      "global_budget_per_asset_highs": [0.8],
+      "active_tol": 1e-5,
+      "target_cut_fraction": 0.02,
+      "max_candidates": 8,
+      "selection_requirement": "at least one downside row violates the relaxed solution by more than 1e-5"
+    }
+  }
+}

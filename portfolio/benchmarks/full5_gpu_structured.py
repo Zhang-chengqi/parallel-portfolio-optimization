@@ -358,6 +358,7 @@ def main():
     )
     parser.add_argument("--global-budget-low", type=float, default=None)
     parser.add_argument("--global-budget-high", type=float, default=None)
+    parser.add_argument("--a5pair", type=float, default=0.05)
     parser.add_argument(
         "--precision",
         choices=("single", "double"),
@@ -431,6 +432,7 @@ def main():
                 N=args.periods,
                 seed=args.seed,
                 downside_budget=args.downside_budget,
+                a5pair=args.a5pair,
                 global_budget=(
                     None
                     if args.global_budget_low is None

@@ -25,6 +25,7 @@ from scripts.run_all import project_fingerprint
 
 FORMAL_PROFILES = {
     "main",
+    "conformance",
     "stress",
     "cg",
     "binding_scan",

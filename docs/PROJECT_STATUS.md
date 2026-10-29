@@ -16,7 +16,7 @@
 
 **最终代码提交：** 尚未冻结
 
-**当前活动任务：** Phase 2.2，固定主实例、多期实例和 binding 实例参数
+**当前活动任务：** Phase 2.3，验证 binding 判定和 cut-required 边界
 
 **当前阻塞：**
 
@@ -45,8 +45,8 @@
 
 - [ ] **Phase 2：模型 conformance 与实例协议**
   - [x] 固化原始五约束定义
-  - [ ] 固定 FF5 主实例
-  - [ ] 固定 multiperiod 和 binding 实例
+  - [x] 固定 FF5 主实例
+  - [x] 固定 multiperiod 和 binding 实例
   - [ ] 记录 `A_i` 建模选择和敏感性实验
 
 - [ ] **Phase 3：求解器实现**
@@ -110,6 +110,11 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - Phase 2.1：新增 `tests/test_model_conformance.py`，逐项断言 (1)--(3)、目标符号、(4a)/(4b)、(5) 的显式行矩阵。
 - Phase 2.1 conformance 测试发现并修复 `u_ref` 被约束上界 `u` 覆盖的问题；当前实例明确记录 `reference_policy=common_v_u`、`v=u_ref=w0`。
 - Phase 2.1 验证：`tests/test_model_conformance.py tests/test_full5_problem.py tests/test_full5_export.py` 共 `33 passed`；`compileall` 通过。
+- Phase 2.2：`gen_ff1000.py` 改用局部 `numpy.random.RandomState(42)`，不再修改全局 RNG；重复生成内容一致。
+- Phase 2.2 数据哈希（CRLF 规范化后的 SHA256）：`FF5_Monthly.csv=53585f1413618587a26066ffcf3ee73dc1478b0a6ce70c81ba41e767bd6db4be`；`ff1000_returns.csv=e9c7e07215b652795b49bdc5076b9b10b80ecdf75c2dadcb96ed7d87278f1630`。
+- Phase 2.2：新增 `portfolio/data/instance_manifest.json` 与 `portfolio/instances.py`，固定 conformance、main n=1000、multiperiod n=100、binding n=20 的参数。
+- Phase 2.2：新增 `conformance` profile，覆盖 n=5/10/20 与 N=1/3；`main` profile 的 MOSEK、原始 cuOSQP、GPU 和 timing 均读取同一 n=1000 参数。
+- Phase 2.2 完整回归：`python -m pytest -q` 为 `172 passed`，12 条既有 NumPy 弃用警告。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
@@ -142,9 +147,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 
 ## 下一步
 
-1. 检查 `gen_ff1000.py`、实例构建入口和 FF5 数据的当前 seed/窗口/预算。
-2. 固定 conformance、FF5 主实例、multiperiod 和 binding 四类实例参数及数据哈希。
-3. 为 seed 隔离、有限数据和参考点可行性补测试。
+1. 检查 `row_selection.classify_downside_slack` 与 binding scan 的现有判定。
+2. 为 relaxed slack `-2e-4`、`+1e-6` 和 active tolerance 边界补测试。
+3. 固化 `cut_required` 的 CSV/JSON 字段和失败返回行为。
 
 ## 最终记录字段
 

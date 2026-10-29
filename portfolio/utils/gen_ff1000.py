@@ -26,6 +26,38 @@ def parse_ff(csv_path, skip=4):
     return header, np.array(rows)
 
 
+def generate_ff1000_returns(
+    dates,
+    factors,
+    *,
+    n_assets=1000,
+    seed=42,
+):
+    """Generate returns with a local RNG so benchmark state is isolated."""
+    rng = np.random.RandomState(seed)
+    n_months = len(factors)
+    factor_cov = np.cov(factors.T)
+    factor_std = np.sqrt(np.diag(factor_cov))
+    market_vol = factor_std[0]
+
+    betas = np.zeros((n_assets, 5))
+    betas[:, 0] = np.abs(rng.randn(n_assets) * 0.4 + 1.0)
+    betas[:, 1] = rng.randn(n_assets) * 0.3
+    betas[:, 2] = rng.randn(n_assets) * 0.3
+    betas[:, 3] = rng.randn(n_assets) * 0.2
+    betas[:, 4] = rng.randn(n_assets) * 0.2
+
+    idio_vol = np.maximum(
+        0.01, market_vol * (0.5 + 1.5 * rng.rand(n_assets)))
+    alphas = rng.randn(n_assets) * 0.002
+    returns = np.zeros((n_months, n_assets))
+    for i in range(n_assets):
+        systematic = factors.dot(betas[i])
+        noise = rng.randn(n_months) * idio_vol[i]
+        returns[:, i] = alphas[i] + systematic + noise
+    return returns, betas, idio_vol, alphas
+
+
 def main():
     data_dir = os.path.abspath(
         os.path.join(os.path.dirname(__file__), "..", "data"))
@@ -34,28 +66,13 @@ def main():
     dates = ff5[:, 0].astype(int)
     factors = ff5[:, 1:6] / 100.0
     n_months = len(factors)
-
     n_assets = 1000
-    np.random.seed(42)
-    factor_cov = np.cov(factors.T)
-    factor_std = np.sqrt(np.diag(factor_cov))
-    market_vol = factor_std[0]
-
-    betas = np.zeros((n_assets, 5))
-    betas[:, 0] = np.abs(np.random.randn(n_assets) * 0.4 + 1.0)
-    betas[:, 1] = np.random.randn(n_assets) * 0.3
-    betas[:, 2] = np.random.randn(n_assets) * 0.3
-    betas[:, 3] = np.random.randn(n_assets) * 0.2
-    betas[:, 4] = np.random.randn(n_assets) * 0.2
-
-    idio_vol = np.maximum(
-        0.01, market_vol * (0.5 + 1.5 * np.random.rand(n_assets)))
-    alphas = np.random.randn(n_assets) * 0.002
-    returns = np.zeros((n_months, n_assets))
-    for i in range(n_assets):
-        systematic = factors.dot(betas[i])
-        noise = np.random.randn(n_months) * idio_vol[i]
-        returns[:, i] = alphas[i] + systematic + noise
+    returns, betas, _, _ = generate_ff1000_returns(
+        dates,
+        factors,
+        n_assets=n_assets,
+        seed=42,
+    )
 
     cols = ["date"] + [f"A{i + 1:04d}" for i in range(n_assets)]
     data = np.column_stack([dates, returns * 100.0])

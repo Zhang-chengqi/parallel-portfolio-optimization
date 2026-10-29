@@ -25,6 +25,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from portfolio.binaries import find_cuosqp_binary
+from portfolio.instances import instance_family
 from portfolio.provenance import collect_build_provenance
 from experiments.registry import EXPERIMENTS, dependency_order
 
@@ -197,6 +198,61 @@ def profile_steps(
         ]
         return steps
 
+    if profile == "conformance":
+        steps = []
+        for periods in (1, 3):
+            steps.extend(
+                [
+                    Step(
+                        f"conformance_reference_N{periods}",
+                        python_module(
+                            "portfolio.benchmarks.full5_reference",
+                            "--ns",
+                            "5,10,20",
+                            "--N",
+                            str(periods),
+                            "--a5pair",
+                            "0.05",
+                            "--runs",
+                            "1",
+                            "--warmup",
+                            "0",
+                            "--out",
+                            result_file(
+                                run_dir,
+                                f"conformance_reference_N{periods}.csv",
+                            ),
+                        ),
+                        group="conformance",
+                    ),
+                    Step(
+                        f"conformance_gpu_N{periods}",
+                        python_module(
+                            "portfolio.benchmarks.full5_gpu_structured",
+                            "--ns",
+                            "5,10,20",
+                            "--periods",
+                            str(periods),
+                            "--a5pair",
+                            "0.05",
+                            "--runs",
+                            "1",
+                            "--warmup",
+                            "0",
+                            "--precision",
+                            "double",
+                            "--out",
+                            result_file(
+                                run_dir,
+                                f"conformance_gpu_N{periods}.csv",
+                            ),
+                        ),
+                        group="conformance",
+                    ),
+                ]
+            )
+        return steps
+
     if profile == "stress":
         return [
             Step(
@@ -340,23 +396,42 @@ def profile_steps(
         ]
 
     if profile == "binding_scan":
+        binding_instance = instance_family("binding_n20")
         return [
             Step(
                 "binding_instance_scan",
                 python_module(
                     "portfolio.benchmarks.binding_instance_scan",
                     "--ns",
-                    "20",
+                    ",".join(str(value) for value in binding_instance["ns"]),
                     "--periods",
-                    "1,3",
+                    ",".join(
+                        str(value)
+                        for value in binding_instance["periods"]
+                    ),
                     "--seeds",
-                    "42",
+                    str(binding_instance["seed"]),
                     "--alpha-spreads",
-                    "3,5",
+                    ",".join(
+                        str(value)
+                        for value in binding_instance["alpha_spreads"]
+                    ),
                     "--downside-budgets",
-                    "0.002,0.01",
+                    ",".join(
+                        str(value)
+                        for value in binding_instance["downside_budgets"]
+                    ),
                     "--global-budget-per-asset-highs",
-                    "0.8",
+                    ",".join(
+                        str(value)
+                        for value in binding_instance[
+                            "global_budget_per_asset_highs"
+                        ]
+                    ),
+                    "--a5pair",
+                    str(binding_instance["a5pair"]),
+                    "--active-tol",
+                    str(binding_instance["active_tol"]),
                     "--out",
                     result_file(run_dir, "binding_instance_scan.csv"),
                     "--summary-out",
@@ -367,23 +442,42 @@ def profile_steps(
         ]
 
     if profile == "binding":
+        binding_instance = instance_family("binding_n20")
         return [
             Step(
                 "binding_instance_scan",
                 python_module(
                     "portfolio.benchmarks.binding_instance_scan",
                     "--ns",
-                    "20",
+                    ",".join(str(value) for value in binding_instance["ns"]),
                     "--periods",
-                    "1,3",
+                    ",".join(
+                        str(value)
+                        for value in binding_instance["periods"]
+                    ),
                     "--seeds",
-                    "42",
+                    str(binding_instance["seed"]),
                     "--alpha-spreads",
-                    "3,5",
+                    ",".join(
+                        str(value)
+                        for value in binding_instance["alpha_spreads"]
+                    ),
                     "--downside-budgets",
-                    "0.002,0.01",
+                    ",".join(
+                        str(value)
+                        for value in binding_instance["downside_budgets"]
+                    ),
                     "--global-budget-per-asset-highs",
-                    "0.8",
+                    ",".join(
+                        str(value)
+                        for value in binding_instance[
+                            "global_budget_per_asset_highs"
+                        ]
+                    ),
+                    "--a5pair",
+                    str(binding_instance["a5pair"]),
+                    "--active-tol",
+                    str(binding_instance["active_tol"]),
                     "--out",
                     result_file(run_dir, "binding_instance_scan.csv"),
                     "--summary-out",
@@ -398,13 +492,16 @@ def profile_steps(
                     "--scan-summary",
                     result_file(run_dir, "binding_instance_scan.json"),
                     "--ns",
-                    "20",
+                    ",".join(str(value) for value in binding_instance["ns"]),
                     "--periods",
-                    "1,3",
+                    ",".join(
+                        str(value)
+                        for value in binding_instance["periods"]
+                    ),
                     "--target-cut-fraction",
-                    "0.02",
+                    str(binding_instance["target_cut_fraction"]),
                     "--max-candidates",
-                    "8",
+                    str(binding_instance["max_candidates"]),
                     "--max-outer",
                     "100",
                     "--out-dir",
@@ -565,17 +662,18 @@ def profile_steps(
         ]
 
     if profile == "multiperiod":
+        multiperiod_instance = instance_family("multiperiod_n100")
         common = [
             "--ns",
-            "100",
+            str(multiperiod_instance["points"][0]["n"]),
             "--seed",
-            "42",
+            str(multiperiod_instance["points"][0]["seed"]),
             "--global-budget-low",
-            "0",
+            str(multiperiod_instance["global_budget_low"]),
             "--downside-budget",
-            "0.01",
+            str(multiperiod_instance["downside_budget"]),
             "--a5pair",
-            "0.05",
+            str(multiperiod_instance["a5pair"]),
             "--dykstra-iter",
             "20000",
             "--max-outer",
@@ -603,7 +701,9 @@ def profile_steps(
                     "--periods",
                     "1",
                     "--global-budget-high",
-                    "0.90",
+                    str(
+                        multiperiod_instance["global_budget_high"]["1"]
+                    ),
                     "--out",
                     result_file(
                         run_dir,
@@ -625,7 +725,9 @@ def profile_steps(
                     "--periods",
                     "3",
                     "--global-budget-high",
-                    "2.70",
+                    str(
+                        multiperiod_instance["global_budget_high"]["3"]
+                    ),
                     "--out",
                     result_file(
                         run_dir,
@@ -674,6 +776,18 @@ def profile_steps(
 
     if profile != "main":
         raise ValueError(f"unknown profile {profile!r}")
+
+    main_instance = instance_family("main_ff5_n1000")
+    main_point = main_instance["points"][0]
+    main_values = {
+        "n": str(main_point["n"]),
+        "N": str(main_point["N"]),
+        "seed": str(main_point["seed"]),
+        "global_low": str(main_instance["global_budget_low"]),
+        "global_high": str(main_instance["global_budget_high"]),
+        "downside": str(main_instance["downside_budget"]),
+        "a5pair": str(main_instance["a5pair"]),
+    }
 
     run_cpp = (
         (not only and not groups)
@@ -768,7 +882,17 @@ def profile_steps(
                 python_module(
                     "portfolio.benchmarks.full5_reference",
                     "--ns",
-                    "10,20,30,50,100,200,300,400,500",
+                    main_values["n"],
+                    "--N",
+                    main_values["N"],
+                    "--a5pair",
+                    main_values["a5pair"],
+                    "--downside-budget",
+                    main_values["downside"],
+                    "--global-budget-low",
+                    main_values["global_low"],
+                    "--global-budget-high",
+                    main_values["global_high"],
                     "--runs",
                     "10",
                     "--large-n-threshold",
@@ -786,9 +910,19 @@ def profile_steps(
                 python_module(
                     "portfolio.benchmarks.full5_cuosqp_baseline",
                     "--ns",
-                    "2,3,5,10,20,30,50,100",
+                    main_values["n"],
+                    "--N",
+                    main_values["N"],
+                    "--a5pair",
+                    main_values["a5pair"],
+                    "--downside-budget",
+                    main_values["downside"],
+                    "--global-budget-low",
+                    main_values["global_low"],
+                    "--global-budget-high",
+                    main_values["global_high"],
                     "--timeout",
-                    "300",
+                    "3600",
                     "--out",
                     result_file(run_dir, "full5_cuosqp_baseline.csv"),
                 ),
@@ -798,7 +932,17 @@ def profile_steps(
                 python_module(
                     "portfolio.benchmarks.full5_gpu_structured",
                     "--ns",
-                    "10,20,30,50,100,200,300,400,500",
+                    main_values["n"],
+                    "--periods",
+                    main_values["N"],
+                    "--a5pair",
+                    main_values["a5pair"],
+                    "--downside-budget",
+                    main_values["downside"],
+                    "--global-budget-low",
+                    main_values["global_low"],
+                    "--global-budget-high",
+                    main_values["global_high"],
                     "--runs",
                     "10",
                     "--large-n-threshold",
@@ -826,9 +970,19 @@ def profile_steps(
                 python_module(
                     "portfolio.benchmarks.full5_speed_repeat",
                     "--ns",
-                    "100,200,300,400,500",
+                    main_values["n"],
                     "--seeds",
-                    "42,43,44,45,46,47,48,49,50,51",
+                    main_values["seed"],
+                    "--periods",
+                    main_values["N"],
+                    "--a5pair",
+                    main_values["a5pair"],
+                    "--downside-budget",
+                    main_values["downside"],
+                    "--global-budget-low",
+                    main_values["global_low"],
+                    "--global-budget-high",
+                    main_values["global_high"],
                     "--runs",
                     "10",
                     "--warmup",
@@ -1273,6 +1427,7 @@ def main() -> int:
         "--profile",
         choices=(
             "smoke",
+            "conformance",
             "main",
             "stress",
             "cg",
