@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 
+import portfolio.benchmarks.full5_gpu_structured as full5_gpu_structured
 from portfolio.benchmarks.full5_gpu_structured import (
     classify_accuracy_status,
     solver_environment,
@@ -31,6 +32,22 @@ class Full5GpuStructuredTests(unittest.TestCase):
         )
         self.assertEqual(run_status, "completed")
         self.assertEqual(solver_status, "converged")
+
+    def test_row_is_complete_requires_every_requested_run(self):
+        self.assertFalse(
+            full5_gpu_structured.row_is_complete(
+                "partial_accuracy",
+                valid_runs=1,
+                requested_runs=10,
+            )
+        )
+        self.assertTrue(
+            full5_gpu_structured.row_is_complete(
+                "completed",
+                valid_runs=10,
+                requested_runs=10,
+            )
+        )
 
     def test_solver_environment_explicitly_controls_flags(self):
         with patch.dict(

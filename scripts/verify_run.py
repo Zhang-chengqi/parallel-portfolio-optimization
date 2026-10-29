@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 from pathlib import Path
@@ -19,6 +20,53 @@ from portfolio.provenance import (
     sha256_file,
 )
 from scripts.run_all import project_fingerprint
+
+
+FORMAL_PROFILES = {
+    "main",
+    "stress",
+    "cg",
+    "binding_scan",
+    "binding",
+    "box",
+    "persistent",
+    "graph",
+    "multiperiod",
+}
+
+
+def full5_csv_gate_errors(run_dir: Path) -> list[str]:
+    errors: list[str] = []
+    portfolio = run_dir / "portfolio"
+    gpu_path = portfolio / "full5_gpu_structured.csv"
+    if gpu_path.is_file():
+        try:
+            with gpu_path.open(encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+        except (OSError, csv.Error) as exc:
+            errors.append(f"cannot read {gpu_path.name}: {exc}")
+        else:
+            for index, row in enumerate(rows, start=2):
+                requested = int(row.get("runs", 1))
+                valid = int(float(row.get("valid_runs", requested)))
+                status = row.get("run_status", row.get("status", "unknown"))
+                if status != "completed" or valid != requested:
+                    errors.append(
+                        f"{gpu_path.name}[{index}]: "
+                        f"status={status}, valid_runs={valid}/{requested}"
+                    )
+
+    summary_path = portfolio / "full5_summary.csv"
+    if summary_path.is_file():
+        try:
+            with summary_path.open(encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+        except (OSError, csv.Error) as exc:
+            errors.append(f"cannot read {summary_path.name}: {exc}")
+        else:
+            if not rows:
+                errors.append("full5_summary.csv has no comparison rows")
+    return errors
 
 
 def summary_gate_errors(run_dir: Path) -> list[str]:
@@ -173,6 +221,18 @@ def verify_run(
         step.get("name"): step for step in manifest.get("steps", [])
     }
     profile = str(manifest.get("profile", ""))
+    if profile in FORMAL_PROFILES and not required_steps:
+        errors.append("formal run has no required steps")
+    if profile == "main":
+        for name in (
+            "full5_reference.csv",
+            "full5_gpu_structured.csv",
+            "full5_cuosqp_baseline.csv",
+            "full5_summary.csv",
+        ):
+            if not (run_dir / "portfolio" / name).is_file():
+                errors.append(f"formal comparison is missing portfolio/{name}")
+        errors.extend(full5_csv_gate_errors(run_dir))
     for name in required_steps:
         step = manifest_steps.get(name)
         if step is None:

@@ -116,6 +116,18 @@ def summarize_run_statuses(
     return valid_runs, solver_status, solver_status
 
 
+def row_is_complete(
+    run_status: str,
+    valid_runs: int,
+    requested_runs: int,
+) -> bool:
+    return (
+        requested_runs > 0
+        and valid_runs == requested_runs
+        and run_status == "completed"
+    )
+
+
 def classify_accuracy_status(
     run_status: str,
     solver_status: str,
@@ -333,6 +345,7 @@ def export_problem(
 
 
 def main():
+    exit_code = 0
     parser = argparse.ArgumentParser()
     parser.add_argument("--ns", default="10,20,30,50")
     parser.add_argument("--periods", type=int, default=1)
@@ -511,6 +524,7 @@ def main():
                         ):
                             converged_x = candidate
                 if run_error:
+                    exit_code = 1
                     writer.writerow(
                         [n, args.periods, prob["n"], prob["m"], nh,
                          run_error, run_error,
@@ -541,6 +555,7 @@ def main():
                 )
 
             if x.size != prob["n"]:
+                exit_code = 1
                 message = "solution_size_%d_expected_%d" % (
                     x.size, prob["n"]
                 )
@@ -555,6 +570,7 @@ def main():
                 csvf.flush()
                 continue
             if not np.isfinite(x).all():
+                exit_code = 1
                 message = "nonfinite_solution"
                 print("  " + message)
                 writer.writerow(
@@ -584,6 +600,8 @@ def main():
                 args.feas_tol,
                 args.gap_tol,
             )
+            if not row_is_complete(run_status, valid_runs, runs):
+                exit_code = 1
             print(
                 "  solver_status=%s run_status=%s time=%.3f+-%.3fs runs=%d "
                 "viol=%.3e obj_gap=%.3e"
@@ -620,7 +638,8 @@ def main():
             csvf.flush()
 
     print("\nSaved %s" % out)
+    return exit_code
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

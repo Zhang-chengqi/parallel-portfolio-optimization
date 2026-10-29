@@ -18,14 +18,65 @@ def load(path):
         return list(csv.DictReader(f))
 
 
-def main():
+def row_is_complete(row):
+    requested = int(row.get("runs", 1))
+    valid = int(float(row.get("valid_runs", requested)))
+    run_status = row.get("run_status", row.get("status", "unknown"))
+    return run_status == "completed" and valid == requested
+
+
+def summary_input_errors(ref_rows, gpu_rows, baseline_rows, periods=None):
+    selected_ref = [
+        row
+        for row in ref_rows
+        if periods is None or int(row.get("N", 1)) == periods
+    ]
+    if not selected_ref:
+        return ["reference result contains no instance rows"], {}, {}, {}
+
+    errors = []
+    reference = {}
+    for row in selected_ref:
+        key = (int(row.get("N", 1)), int(row["n"]))
+        if (
+            row.get("run_status", "completed") != "completed"
+            or row.get("mosek_s", "N/A") in ("", "N/A")
+        ):
+            errors.append(f"reference row is incomplete: N={key[0]},n={key[1]}")
+            continue
+        reference[key] = row
+
+    gpu = {
+        (int(row.get("N", 1)), int(row["n"])): row
+        for row in gpu_rows
+    }
+    original = {
+        (int(row.get("N", 1)), int(row["n"])): row
+        for row in baseline_rows
+    }
+    for key in reference:
+        gpu_row = gpu.get(key)
+        if gpu_row is None:
+            errors.append(f"missing GPU row: N={key[0]},n={key[1]}")
+        elif not row_is_complete(gpu_row):
+            errors.append(
+                "GPU row is incomplete: "
+                f"N={key[0]},n={key[1]},"
+                f"status={gpu_row.get('run_status', 'unknown')}"
+            )
+        if key not in original:
+            errors.append(f"missing original cuOSQP row: N={key[0]},n={key[1]}")
+    return errors, reference, gpu, original
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--ref", default=None)
     parser.add_argument("--gpu", default=None)
     parser.add_argument("--baseline", default=None)
     parser.add_argument("--N", type=int, default=None)
     parser.add_argument("--out", default=None)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     base = results_dir("portfolio")
     ref_path = args.ref or str(base / "full5_reference.csv")
@@ -33,31 +84,23 @@ def main():
     baseline_path = args.baseline or str(base / "full5_cuosqp_baseline.csv")
     out = args.out or str(output_path("full5_summary.csv"))
 
-    ref = {
-        (int(r.get("N", 1)), int(r["n"])): r
-        for r in load(ref_path)
-        if r.get("run_status", "completed") == "completed"
-        and r.get("mosek_s", "N/A") not in ("", "N/A")
-    }
-    gpu_rows = []
-    for row in load(gpu_path):
-        requested = int(row.get("runs", 1))
-        valid = int(float(row.get("valid_runs", requested)))
-        run_status = row.get("run_status", row.get("status", "unknown"))
-        if run_status != "completed" or valid < requested:
-            continue
-        gpu_rows.append(row)
-    gpu = {
-        (int(r.get("N", 1)), int(r["n"])): r
-        for r in gpu_rows
-    }
-    if os.path.exists(baseline_path):
-        original = {
-            (int(r.get("N", 1)), int(r["n"])): r
-            for r in load(baseline_path)
-        }
-    else:
-        original = {}
+    try:
+        ref_rows = load(ref_path)
+        gpu_rows = load(gpu_path)
+        original_rows = load(baseline_path)
+    except OSError as exc:
+        print(f"summary input error: {exc}", file=sys.stderr)
+        return 1
+    errors, ref, gpu, original = summary_input_errors(
+        ref_rows,
+        gpu_rows,
+        original_rows,
+        periods=args.N,
+    )
+    if errors:
+        for error in errors:
+            print(f"summary error: {error}", file=sys.stderr)
+        return 1
 
     with open(out, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -109,7 +152,8 @@ def main():
                 ]
             )
     print("Saved %s" % out)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -12,7 +12,7 @@ from scripts.run_all import (
     project_fingerprint,
     selected_steps,
 )
-from scripts.verify_run import verify_run
+from scripts.verify_run import full5_csv_gate_errors, verify_run
 
 
 def test_full5_plot_dependency_closure_is_complete():
@@ -297,6 +297,49 @@ def test_verify_run_formal_provenance_requirements(tmp_path):
     ) == []
 
 
+def test_verify_run_rejects_empty_formal_profile_steps(tmp_path):
+    run_dir = tmp_path / "main"
+    run_dir.mkdir()
+    manifest = {
+        "project_fingerprint": project_fingerprint(),
+        "failed": False,
+        "profile": "main",
+        "environment": {
+            "cuda_toolkit": "release 12.2",
+            "mosek": "11.2.4",
+        },
+        "steps": [],
+    }
+    (run_dir / "manifest.json").write_text(
+        json.dumps(manifest), encoding="utf-8"
+    )
+
+    errors = verify_run(
+        run_dir,
+        [],
+        check_source_fingerprint=False,
+    )
+
+    assert "formal run has no required steps" in errors
+
+
+def test_full5_csv_gate_rejects_partial_gpu_rows(tmp_path):
+    portfolio = tmp_path / "portfolio"
+    portfolio.mkdir()
+    with (portfolio / "full5_gpu_structured.csv").open(
+        "w", encoding="utf-8", newline=""
+    ) as handle:
+        handle.write("n,N,run_status,runs,valid_runs\n")
+        handle.write("5,1,partial_accuracy,10,1\n")
+
+    errors = full5_csv_gate_errors(tmp_path)
+
+    assert any(
+        "full5_gpu_structured.csv" in error and "partial_accuracy" in error
+        for error in errors
+    )
+
+
 def test_verify_run_binding_profile_requires_completed_suite(tmp_path):
     run_dir = tmp_path / "binding"
     portfolio = run_dir / "portfolio"
@@ -351,7 +394,7 @@ def test_verify_run_binding_profile_requires_completed_suite(tmp_path):
         ),
         encoding="utf-8",
     )
-    assert verify_run(run_dir, []) == []
+    assert verify_run(run_dir, []) == ["formal run has no required steps"]
 
 
 def test_verify_run_graph_profile_requires_graph_replay(tmp_path):
@@ -396,4 +439,4 @@ def test_verify_run_graph_profile_requires_graph_replay(tmp_path):
         ),
         encoding="utf-8",
     )
-    assert verify_run(run_dir, []) == []
+    assert verify_run(run_dir, []) == ["formal run has no required steps"]
