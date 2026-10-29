@@ -37,6 +37,11 @@ report/
 统一入口不依赖操作系统后缀。`build.py` 自动处理 CMake 的单配置/多配置布局、
 Windows `.exe`、Linux 可执行文件以及 `.dll`/`.so`。
 
+Windows 支持 CPU 构建和 Python 测试；CUDA 构建按当前 CUDA toolkit 尽力兼容。
+正式性能实验只以 Ubuntu 计算节点上的 CUDA 12.2、Python 3.10、MOSEK 11.2.4
+和 RTX 4090 结果为准。其他系统或显卡上的运行结果只能作为兼容性诊断，
+不进入正式性能结论。
+
 首次使用需要创建一个独立的 Conda 环境：
 
 ```bash

@@ -16,7 +16,7 @@
 
 **最终代码提交：** 尚未冻结
 
-**当前活动任务：** Phase 1.1，以失败测试锁定 Windows CUDA 的 `nanosleep` 兼容问题
+**当前活动任务：** Phase 1.2，拒绝未知筛选和空 experiment 选择
 
 **当前阻塞：**
 
@@ -37,7 +37,7 @@
   - [x] 完成基线测试
 
 - [ ] **Phase 1：可复现性门禁与 Windows 兼容**
-  - [ ] 修复 `nanosleep`
+  - [x] 修复 `nanosleep`
   - [ ] 拒绝空步骤和未知筛选
   - [ ] 拒绝 partial/invalid 结果
   - [ ] 校验 launch/replay 不变量
@@ -93,6 +93,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - Phase 0 基线 `python -m pytest -q`：`146 passed`，12 条 NumPy 标量化弃用警告。
 - Phase 0 基线 `python -m compileall -q portfolio scripts experiments tests`：通过。
 - Phase 0 文档检查：三份文档均可按 UTF-8 读取，`git diff --check` 通过。
+- Phase 1.1 TDD 红灯：`tests/test_platform_build.py::test_gpu_memory_wait_is_cross_platform` 因源码仍含 `nanosleep` 失败。
+- Phase 1.1 绿灯：同一测试通过；`cuosqp/gpu/memory.cu` 改用 C++ 标准库 `std::this_thread::sleep_for`。
+- Phase 1.1 Windows CUDA 13 smoke build：single 与 double 均成功，生成 `solver_cli` 和 `full5_gpu_solver`；只有 MSVC C4819 代码页警告。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
@@ -125,9 +128,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 
 ## 下一步
 
-1. 为 `cuosqp/gpu/memory.cu` 添加跨平台等待测试并确认测试先失败。
-2. 将 POSIX `nanosleep` 替换为 C++ 标准库等待，运行单测和 Windows CUDA smoke build。
-3. 继续 Phase 1.2--1.5 的空选择、partial/invalid 结果、profile 不变量和二进制 provenance 门禁。
+1. 为 `selected_steps` 增加未知 `--only`、未知 `--group` 和空选择失败测试。
+2. 以最小改动实现严格选择门禁，并回归 `tests/test_registry.py`。
+3. 继续 Phase 1.3--1.5 的 partial/invalid 结果、profile 不变量和二进制 provenance 门禁。
 
 ## 最终记录字段
 

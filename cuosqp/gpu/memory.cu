@@ -1,6 +1,12 @@
 #include "memory.h"
 #include "cuda_utils.h"
+#include <chrono>
+#include <thread>
 #include <time.h>
+
+static void sleep_for_allocation_retry() {
+    std::this_thread::sleep_for(std::chrono::seconds(10));
+}
 
 /* Shared GPU cards can be occupied by other users' jobs, so cudaMalloc may
  * fail with OOM at any moment. Instead of aborting, wait and retry until
@@ -49,10 +55,7 @@ static void* gpu_malloc_retry(size_t size, int managed, const char *zero_init_ta
                     elapsed);
             return 0;
         }
-        struct timespec req;
-        req.tv_sec = 10;
-        req.tv_nsec = 0;
-        nanosleep(&req, NULL);
+        sleep_for_allocation_retry();
     }
 }
 
