@@ -129,6 +129,8 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - Phase 3.4 验证：profiling/cluster-audit 共 `16 passed`；persistent/graph dry-run 命令通过。
 - Phase 4.1：新增 `full5_comparison.csv` canonical long schema，覆盖三种方法、运行数、CI、目标值、violation、分解残差、CUDA arch、二进制 SHA256 和 run id。
 - Phase 4.1：verifier 校验 schema 完整、方法名合法并有数据行；`full5_summary` 与 registry 测试共 `27 passed`。
+- Phase 4.2 本地回归：完整 pytest 为 `190 passed`，12 条既有 NumPy 弃用警告；`compileall` 通过。
+- Phase 4.2 preflight 扩展：新增 Ubuntu、CUDA 12.2、GPU 可见性、RUN_ROOT 写权限与剩余空间检查；preflight 单测 `3 passed`。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
@@ -161,9 +163,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 
 ## 下一步
 
-1. 采集集群操作系统、CUDA、GPU、Python、MOSEK、CMake 和磁盘信息。
-2. 运行本地/集群 preflight，并验证外部 `RUN_ROOT` 可写。
-3. preflight 通过后提交冻结代码，再启动 conformance 与 main 批次。
+1. 将当前干净 commit 归档并解压到集群 `/home/zcq`。
+2. 在 GPU 节点加载 CUDA 12.2 与 `dyan`，运行集群 preflight。
+3. preflight 通过后启动 conformance、main、persistent、multiperiod、binding 和 graph 批次。
 
 ## 最终记录字段
 
