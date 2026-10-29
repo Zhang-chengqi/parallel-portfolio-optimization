@@ -11,6 +11,8 @@ PERSISTENT_RUN="${PERSISTENT_RUN:-persistent_${STAMP}}"
 MULTIPERIOD_RUN="${MULTIPERIOD_RUN:-multiperiod_${STAMP}}"
 BINDING_RUN="${BINDING_RUN:-binding_${STAMP}}"
 GRAPH_RUN="${GRAPH_RUN:-graph_${STAMP}}"
+CONFORMANCE_RUN="${CONFORMANCE_RUN:-conformance_${STAMP}}"
+MAIN_RUN="${MAIN_RUN:-main_${STAMP}}"
 AUDIT_RUN="${AUDIT_RUN:-cluster_audit_${STAMP}.md}"
 RUN_BINDING="${RUN_BINDING:-1}"
 RUN_GRAPH="${RUN_GRAPH:-1}"
@@ -51,6 +53,28 @@ python -m pyflakes portfolio scripts experiments tests
 # structured full5 runners. The cluster build script detects the CUDA toolkit
 # and compute capability.
 python scripts/build.py --skip-cpu --skip-um --metadata-out "$BUILD_METADATA"
+
+python scripts/run_all.py \
+  --profile conformance \
+  --run-root "$RUN_ROOT" \
+  --run-id "$CONFORMANCE_RUN" \
+  --gpu "$GPU" \
+  --skip-build \
+  --overwrite
+python scripts/verify_run.py "$RUN_ROOT/$CONFORMANCE_RUN" \
+  "${VERIFY_ARGS[@]}"
+
+python scripts/run_all.py \
+  --profile main \
+  --run-root "$RUN_ROOT" \
+  --run-id "$MAIN_RUN" \
+  --gpu "$GPU" \
+  --skip-build \
+  --skip-plots \
+  --only full5_summary \
+  --overwrite
+python scripts/verify_run.py "$RUN_ROOT/$MAIN_RUN" \
+  "${VERIFY_ARGS[@]}"
 
 python scripts/run_all.py \
   --profile persistent \
@@ -115,6 +139,8 @@ fi
 python scripts/audit_cluster_results.py "${AUDIT_ARGS[@]}"
 
 echo "[cluster] validation complete"
+echo "[cluster] conformance: $RUN_ROOT/$CONFORMANCE_RUN"
+echo "[cluster] main:        $RUN_ROOT/$MAIN_RUN"
 echo "[cluster] persistent:  $RUN_ROOT/$PERSISTENT_RUN"
 echo "[cluster] multiperiod: $RUN_ROOT/$MULTIPERIOD_RUN"
 if [[ "$RUN_BINDING" == "1" ]]; then

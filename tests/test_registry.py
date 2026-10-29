@@ -171,6 +171,9 @@ def test_main_profile_uses_pinned_n1000_instance(tmp_path):
     assert baseline[baseline.index("--downside-budget") + 1] == "0.000201"
     assert baseline[baseline.index("--a5pair") + 1] == "0.05"
     assert baseline[baseline.index("--precision") + 1] == "double"
+    for name in ("full5_reference", "full5_gpu"):
+        command = steps[name].command
+        assert command[command.index("--large-runs") + 1] == "10"
 
 
 def test_cluster_validation_script_covers_required_profiles():
@@ -178,6 +181,8 @@ def test_cluster_validation_script_covers_required_profiles():
         encoding="utf-8"
     )
     assert "python -m pytest -q" in script
+    assert "--profile conformance" in script
+    assert "--profile main" in script
     assert "--profile persistent" in script
     assert "--profile multiperiod" in script
     assert "scripts/verify_run.py" in script
