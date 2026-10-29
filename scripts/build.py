@@ -20,7 +20,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from portfolio.binaries import find_cuosqp_binary, platform_tag
-from portfolio.provenance import sha256_file
+from portfolio.provenance import PROVENANCE_BINARIES, sha256_file
 
 BUILDS = {
     "gpu": {
@@ -69,10 +69,7 @@ def command_version(command: list[str]) -> str | None:
 
 def collect_built_binaries() -> dict[str, object]:
     result: dict[str, object] = {}
-    for label, binary_name, variant in (
-        ("full5_gpu_solver_single", "full5_gpu_solver", "gpu"),
-        ("full5_gpu_solver_double", "full5_gpu_solver", "double"),
-    ):
+    for label, binary_name, variant in PROVENANCE_BINARIES:
         try:
             binary = find_cuosqp_binary(binary_name, variant=variant)
         except FileNotFoundError:

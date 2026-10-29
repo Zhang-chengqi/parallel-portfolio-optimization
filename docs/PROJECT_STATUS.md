@@ -2,7 +2,7 @@
 
 **状态：** `in_progress`
 
-**当前阶段：** `Phase 1 / 8`
+**当前阶段：** `Phase 2 / 8`
 
 **最后更新：** 2026-10-29 16:00 Asia/Shanghai
 
@@ -16,7 +16,7 @@
 
 **最终代码提交：** 尚未冻结
 
-**当前活动任务：** Phase 1.5，扩展所有正式运行消费二进制文件的 provenance
+**当前活动任务：** Phase 2.1，固化原始五约束模型并补充 conformance 断言
 
 **当前阻塞：**
 
@@ -36,12 +36,12 @@
   - [x] 记录基线 commit
   - [x] 完成基线测试
 
-- [ ] **Phase 1：可复现性门禁与 Windows 兼容**
+- [x] **Phase 1：可复现性门禁与 Windows 兼容**
   - [x] 修复 `nanosleep`
   - [x] 拒绝空步骤和未知筛选
   - [x] 拒绝 partial/invalid 结果
   - [x] 校验 launch/replay 不变量
-  - [ ] 扩展二进制 provenance
+  - [x] 扩展二进制 provenance
 
 - [ ] **Phase 2：模型 conformance 与实例协议**
   - [ ] 固化原始五约束定义
@@ -102,6 +102,10 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - Phase 1.3 绿灯：`tests/test_registry.py` 为 `20 passed`，GPU/summary 测试为 `6 passed`，`compileall` 通过。
 - Phase 1.4 TDD 红灯：profile 缺少统一的 sequential/graph launch-replay 判定，cluster audit 不因不变量不一致而失败。
 - Phase 1.4 绿灯：`tests/test_profiling.py` 为 `12 passed`，`tests/test_cluster_audit.py` 为 `3 passed`。
+- Phase 1.5 TDD 红灯：formal verifier 在 build metadata 缺少 `solver_cli_gpu` 时返回空错误列表。
+- Phase 1.5 绿灯：`tests/test_provenance.py` 为 `4 passed`，`tests/test_registry.py` 为 `20 passed`。
+- Phase 1.5 build metadata：`cuosqp/build/build_metadata.json` 已记录 `solver_cli_gpu`、`solver_cli_double`、`full5_gpu_solver_single`、`full5_gpu_solver_double` 的 variant、路径、大小与 SHA256。
+- Phase 1 完整回归：`python -m pytest -q` 为 `159 passed`，12 条既有 NumPy 弃用警告；`compileall` 通过。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
@@ -134,9 +138,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 
 ## 下一步
 
-1. 检查 `portfolio/provenance.py`、`scripts/build.py` 和 verifier 当前只记录哪些二进制。
-2. 添加正式 build metadata 缺失 `solver_cli` 哈希时的失败测试。
-3. 记录 single/double 的 `solver_cli` 与 `full5_gpu_solver`，并完成 Phase 1 回归。
+1. 对照原始题面和 `docs/model_conformance.md` 检查五类约束的变量、符号和系数。
+2. 为每类约束补充显式小矩阵测试，先运行并确认任何未文档化差异。
+3. 更新模型文档和代码注释，再进入固定实例协议。
 
 ## 最终记录字段
 

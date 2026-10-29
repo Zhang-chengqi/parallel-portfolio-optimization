@@ -13,6 +13,8 @@ from .paths import PROJECT_ROOT
 
 DEFAULT_BUILD_METADATA = PROJECT_ROOT / "cuosqp" / "build" / "build_metadata.json"
 PROVENANCE_BINARIES = (
+    ("solver_cli_gpu", "solver_cli", "gpu"),
+    ("solver_cli_double", "solver_cli", "double"),
     ("full5_gpu_solver_single", "full5_gpu_solver", "gpu"),
     ("full5_gpu_solver_double", "full5_gpu_solver", "double"),
 )

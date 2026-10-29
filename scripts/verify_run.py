@@ -16,6 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from experiments.registry import EXPERIMENTS
 from portfolio.provenance import (
+    PROVENANCE_BINARIES,
     build_binary_consistency_errors,
     sha256_file,
 )
@@ -200,10 +201,7 @@ def verify_run(
             if not isinstance(binaries, dict):
                 errors.append("solver binary hashes are missing")
             else:
-                for label in (
-                    "full5_gpu_solver_single",
-                    "full5_gpu_solver_double",
-                ):
+                for label, _binary_name, _variant in PROVENANCE_BINARIES:
                     record = binaries.get(label)
                     if not isinstance(record, dict) or not record.get("sha256"):
                         errors.append(f"solver binary hash is missing: {label}")

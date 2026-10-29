@@ -274,11 +274,15 @@ def test_verify_run_formal_provenance_requirements(tmp_path):
                         "cuda_compiler": "/usr/local/cuda/bin/nvcc",
                         "builds": {"gpu": {}, "double": {}},
                         "binaries": {
+                            "solver_cli_gpu": {"sha256": "s" * 64},
+                            "solver_cli_double": {"sha256": "t" * 64},
                             "full5_gpu_solver_single": {"sha256": "b" * 64},
                             "full5_gpu_solver_double": {"sha256": "c" * 64},
                         },
                     },
                 "binaries": {
+                    "solver_cli_gpu": {"sha256": "s" * 64},
+                    "solver_cli_double": {"sha256": "t" * 64},
                     "full5_gpu_solver_single": {"sha256": "b" * 64},
                     "full5_gpu_solver_double": {"sha256": "c" * 64},
                 },
