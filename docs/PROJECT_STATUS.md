@@ -1,0 +1,148 @@
+# 项目状态
+
+**状态：** `in_progress`
+
+**当前阶段：** `Phase 1 / 8`
+
+**最后更新：** 2026-10-29 16:00 Asia/Shanghai
+
+**计划文件：** [2026-10-29-full5-portfolio-qp-completion.md](superpowers/plans/2026-10-29-full5-portfolio-qp-completion.md)
+
+**代码基线：** 远程 `main` 的 `ab053f86457563c420e0b37747c1ed63590feeec`
+
+**当前工作分支：** `codex/full5-completion`
+
+**实现工作树：** `E:\Desktop\大研\worktrees\full5-completion`
+
+**最终代码提交：** 尚未冻结
+
+**当前活动任务：** Phase 1.1，以失败测试锁定 Windows CUDA 的 `nanosleep` 兼容问题
+
+**当前阻塞：**
+
+- 无 SSH 认证阻塞。`manage` 已可用 `BatchMode=yes` 免交互登录，GPU 节点可通过 `ssh -J manage zcq@node11` 免交互登录。
+- 本地 `01` 别名指向的节点当前不可达；执行实验时使用 `-J manage` 跳转到一个在线 GPU 工作节点，不依赖该别名。
+
+## 阶段检查表
+
+- [x] **文档准备**
+  - [x] 创建详细实施计划
+  - [x] 创建项目状态文件
+  - [x] 创建文档索引
+
+- [ ] **Phase 0：基线与工作区保护**
+  - [x] 创建独立工作树
+  - [x] 复制计划与状态文件
+  - [x] 记录基线 commit
+  - [x] 完成基线测试
+
+- [ ] **Phase 1：可复现性门禁与 Windows 兼容**
+  - [ ] 修复 `nanosleep`
+  - [ ] 拒绝空步骤和未知筛选
+  - [ ] 拒绝 partial/invalid 结果
+  - [ ] 校验 launch/replay 不变量
+  - [ ] 扩展二进制 provenance
+
+- [ ] **Phase 2：模型 conformance 与实例协议**
+  - [ ] 固化原始五约束定义
+  - [ ] 固定 FF5 主实例
+  - [ ] 固定 multiperiod 和 binding 实例
+  - [ ] 记录 `A_i` 建模选择和敏感性实验
+
+- [ ] **Phase 3：求解器实现**
+  - [ ] MOSEK 参考求解器
+  - [ ] 原始 cuOSQP 基线
+  - [ ] exact constraint generation 改进
+  - [ ] persistent/Graph 执行消融
+
+- [ ] **Phase 4：正式实验矩阵**
+  - [ ] 固定 comparison CSV/JSON schema
+  - [ ] 运行 conformance
+  - [ ] 运行 baseline
+  - [ ] 运行 binding
+  - [ ] 运行 ablation
+  - [ ] 运行 repeat timing
+
+- [ ] **Phase 5：集群环境**
+  - [ ] 采集 Ubuntu/CUDA/Python/MOSEK/GPU 版本
+  - [ ] 更新 README 和 preflight
+  - [ ] 配置免交互 SSH
+  - [ ] 验证外部 `RUN_ROOT`
+
+- [ ] **Phase 6：报告**
+  - [ ] 重排报告章节
+  - [ ] 生成新表格和图表
+  - [ ] 把失败结果如实写入
+  - [ ] 完成 XeLaTeX 编译
+
+- [ ] **Phase 7：最终验收与清理**
+  - [ ] 冻结最终 commit
+  - [ ] 通过全部本地测试
+  - [ ] 通过正式集群验证
+  - [ ] 清理临时文件
+  - [ ] 更新最终状态
+
+## 最近验证
+
+Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础审查证据：
+
+- 远程 `origin/main` 已重新获取，并确认基线为 `ab053f86457563c420e0b37747c1ed63590feeec`。
+- 已从 `origin/main` 创建 `codex/full5-completion`，工作树为 `E:\Desktop\大研\worktrees\full5-completion`；未修改原脏 `main` 或远程 review worktree。
+- 详细计划和状态文件已复制到实现工作树；远程研究文档索引已保留并追加两个入口。
+- 实现工作树 HEAD 为 `ab053f86457563c420e0b37747c1ed63590feeec`，分支为 `codex/full5-completion`。
+- Phase 0 基线 `python -m pytest -q`：`146 passed`，12 条 NumPy 标量化弃用警告。
+- Phase 0 基线 `python -m compileall -q portfolio scripts experiments tests`：通过。
+- Phase 0 文档检查：三份文档均可按 UTF-8 读取，`git diff --check` 通过。
+- SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
+- 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
+- 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
+- 已通过个人账号 `zcq` 完成公钥授权；`ssh -o BatchMode=yes manage 'hostname'` 返回 `manage`。
+- 已通过 `ssh -o BatchMode=yes -J manage zcq@node11 ...` 验证 GPU 节点；节点为 Ubuntu 20.04.6 LTS，8 张 RTX 4090，24 GiB/卡，`/home` 可写。
+- 已激活 `dyan` Conda 环境：Python 3.10.21、NumPy 1.26.4、SciPy 1.15.3、MOSEK 11.2.4；`rsync`、`tmux`、`git`、`cmake` 可用。
+- 默认 `nvcc` 为 CUDA 12.1，正式实验前按集群教程加载 CUDA 12.2 模块。
+- 计划、状态和文档索引文件存在，均为 UTF-8 编码。
+- `git diff --check -- docs`：通过。
+- `git status --short -- docs`：仅显示新增 `docs/`。
+- `python -m pytest -q`：`146 passed`，有 12 条 NumPy 标量化弃用警告。
+- `python -m compileall -q portfolio scripts experiments tests`：通过。
+- Windows CPU CMake 构建：通过。
+- Windows CUDA 13 smoke build：失败于 `cuosqp/gpu/memory.cu` 的 `nanosleep` 未定义；这是 Phase 1 的首个修复项。
+- `pyflakes`：当前环境未安装，尚未执行。
+
+## 最近产物
+
+- 详细实施计划：`docs/superpowers/plans/2026-10-29-full5-portfolio-qp-completion.md`
+- 状态文件：`docs/PROJECT_STATUS.md`
+- 当前源代码：尚未修改。
+
+## 证据规则
+
+- 只有通过测试、门禁或正式 `verify_run.py` 的结果才能记为完成。
+- 正式结果必须记录 run id、manifest、外部 `RUN_ROOT` 和原始 CSV/JSON。
+- 时间结论必须同时记录有效运行数、失败数和 95% CI。
+- 如果时间 CI 跨越 1，不写成稳定 wall-clock speedup。
+- 不写入密码、SSH 私钥、二次验证码、MOSEK license 内容或个人信息。
+
+## 下一步
+
+1. 为 `cuosqp/gpu/memory.cu` 添加跨平台等待测试并确认测试先失败。
+2. 将 POSIX `nanosleep` 替换为 C++ 标准库等待，运行单测和 Windows CUDA smoke build。
+3. 继续 Phase 1.2--1.5 的空选择、partial/invalid 结果、profile 不变量和二进制 provenance 门禁。
+
+## 最终记录字段
+
+在项目完成时补充以下字段：
+
+- 最终代码 commit：
+- 最终代码指纹：
+- Ubuntu 版本：
+- 内核版本：
+- CUDA toolkit：
+- GPU 驱动：
+- Python：
+- MOSEK：
+- 正式 run ids：
+- 结果归档路径：
+- 报告编译状态：
+- 遗留限制：
+

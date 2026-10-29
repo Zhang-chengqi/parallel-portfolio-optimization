@@ -2,6 +2,15 @@
 
 本目录保存研究目标、文献定位、方法设计、模型一致性和 CUDA 接口规范。
 
+## 实施计划与项目状态
+
+- [PROJECT_STATUS.md](PROJECT_STATUS.md)
+  - 当前阶段、已完成任务、验证证据、阻塞和下一步。
+- [2026-10-29-full5-portfolio-qp-completion.md](superpowers/plans/2026-10-29-full5-portfolio-qp-completion.md)
+  - 完整五约束投资组合 QP 的实施计划、实验协议、报告结构和验收标准。
+
+## 研究文档
+
 - [research_goal.md](research_goal.md)
   - 课题边界、长期目标和执行阶段。
 - [literature_survey.md](literature_survey.md)
