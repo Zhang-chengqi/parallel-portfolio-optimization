@@ -6,6 +6,10 @@
 - **portfolio**：基于 Fama-French 数据的组合优化基准，对比 GPU 求解器与 MOSEK 等求解器的性能。
 - **report**：LaTeX 正文与结果绘图脚本。`report/report.tex` 是当前正式中文正文，旧版正文保存在本地 `report/archive/report_legacy.tex`；正文源文件已纳入 Git，正文 PDF 与图 PDF 暂不跟踪。克隆后需要先把集群正式运行结果复制到 `results/formal/`，再运行 `scripts/plot_report_figures.py` 生成图，最后用 `xelatex` 编译。
 
+长期实施计划与当前状态见
+[`docs/superpowers/plans/2026-10-29-full5-portfolio-qp-completion.md`](docs/superpowers/plans/2026-10-29-full5-portfolio-qp-completion.md)
+和 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)。
+
 ## 仓库结构
 
 ```
@@ -22,15 +26,17 @@ portfolio/              组合优化基准（Python）
   benchmarks/legacy/    方法演进原型和旧对比 runner（不作为主线入口）
   data/                 Fama-French 公开数据
   results/              历史对比结果（不作为正式结论）
-results/                仅保留历史/诊断目录；正式 run root 应在仓库外
+results/                本地已验证结果快照；默认不纳入 Git
 report/
   scripts/              结果绘图脚本（correctness / comparison / phase / decomposition / full5 / precision / bench / prox）
   figures/              生成的图表
 ```
 
-`cuosqp/results/`、`portfolio/results/` 和仓库内 `results/` 均只保留历史或
-诊断输出，不得作为正式结论的证据；正式数字必须来自仓库外 run root 中带
-`manifest.json` 的快照，并通过严格 provenance 验证。
+`cuosqp/results/` 和 `portfolio/results/` 只保留历史或诊断输出。正式数字
+产生于仓库外 run root，带 `manifest.json`、`state/`、原始 CSV/JSON 和日志，
+并通过严格 provenance 验证。通过验证的快照可以复制到本地
+`results/formal/<commit-prefix>/` 供绘图使用；`results/` 默认被 `.gitignore`
+排除，不进入 GitHub。
 
 ## 构建与运行
 
@@ -41,6 +47,36 @@ Windows 支持 CPU 构建和 Python 测试；CUDA 构建按当前 CUDA toolkit �
 正式性能实验只以 Ubuntu 计算节点上的 CUDA 12.2、Python 3.10、MOSEK 11.2.4
 和 RTX 4090 结果为准。其他系统或显卡上的运行结果只能作为兼容性诊断，
 不进入正式性能结论。
+
+当前正式结果对应实验代码提交
+`16b9de2625848c5f550f0b275d76078b6d39683e`。实际运行环境如下：
+
+| 项目 | 版本/配置 |
+|---|---|
+| 操作系统 | Ubuntu 20.04.6 LTS |
+| 内核 | Linux 5.15.0-139-generic |
+| CUDA toolkit | 12.2.91 |
+| NVIDIA 驱动 | 535.183.01 |
+| GPU | 8 x NVIDIA GeForce RTX 4090，24564 MiB/卡，计算能力 8.9 |
+| Python | 3.10.21（Conda `dyan`） |
+| NumPy / SciPy | 1.26.4 / 1.15.3 |
+| PyTorch | 2.2.2 |
+| MOSEK | 11.2.4 |
+| CMake | 3.29.0 |
+| 编译变体 | AI 与计时实验使用 double；single 只用于兼容性和精度对照 |
+
+正式批次由以下命令产生，六个 run 均通过
+`verify_run.py --require-clean-git --require-build-provenance --require-external-run-root`：
+
+```bash
+source /etc/profile.d/lmod.sh
+ml CUDA/12.2.0
+conda activate dyan
+FORMAL=1 RUN_ROOT="$HOME/runs/dyan" bash scripts/cluster_validate.sh "$PWD" 0
+```
+
+run id 为 `conformance_16b9de2`、`main_16b9de2`、`persistent_16b9de2`、
+`multiperiod_16b9de2`、`binding_16b9de2` 和 `graph_16b9de2`。
 
 首次使用需要创建一个独立的 Conda 环境：
 
@@ -180,15 +216,19 @@ python -m portfolio.benchmarks.full5_multigpu \
 未指定时通过 `DYAN_RUN_DIR` 或默认的 `~/runs/dyan/manual` 归档。
 更多构建选项见 [cuosqp/README.md](cuosqp/README.md)。
 
-完整五约束问题的结构化实现已经恢复原 cuosqp 无法稳定求解的可行性，并使解
-精度对齐 MOSEK。2026-09-25 对约束 (5) 的 pair 正负部分方向进行了修正：
-`j > i` 使用 `q_plus(i,j)`，`j < i` 使用 `q_minus(j,i)`。旧 full5
-快照中的 speedup、box 合并收益和 `n=750` 结论不再作为当前源码的正式结果；
-当前源码的 persistent/multiperiod 正式 run 已通过集群 manifest 和审计器。
-当前正式运行中，persistent 把 halfspace kernel launch 从 50,400 降到
-12,600，CUDA Graph 把 host 侧启动调用降到 1,260 次 replay（图内
-halfspace 节点数不变）。四次独立批次的求解时间比值符号不一致，说明
-时间差异由节点负载主导，报告不宣称已有稳定 speedup。
+完整五约束问题的结构化实现修复了共享 slack 的非负分解同步，使
+`s_plus-s_minus=w-v` 在 halfspace 投影后仍严格成立。主实例
+`n=1000, N=1` 的改进 cuOSQP 10 次均值为 `2.145654 s`，最大约束违反量
+`2.287e-14`，相对 MOSEK 目标 gap `7.511e-09`。原始 cuOSQP 在同一实例上
+达到 20,000 次迭代上限，耗时 `131.6163 s`，但 violation 为 `1.158e+04`、
+gap 为 `5.849e+03`，因此它不是有效解，不能用来支持速度结论。
+
+两轮 exact constraint generation 的累计结果中，sequential 路径有
+`302,640` 次 halfspace kernel launch，persistent block 路径有 `660` 次
+launch，CUDA Graph 路径有 `66` 次 replay；Graph 图内仍然执行相同的
+`302,640` 个 halfspace 节点。该批次 solver-process 时间为 sequential
+`3.789806 s`、persistent `3.611897 s`、Graph `3.569506 s`。这些测量来自
+共享节点上的单批次，不构成稳定的 wall-clock 加速结论。
 
 普通基准可以覆盖 `compare_all.py` 的 `n<=1000`、`structure_scan.py` 的
 `n<=100000` 和 `precision_scan.py` 的 `n<=100000`。统一内存和普通 GPU
@@ -199,13 +239,12 @@ halfspace 节点数不变）。四次独立批次的求解时间比值符号不�
 ### 复现图表
 
 ```bash
-python report/scripts/plot_bench.py    # 以及其他 plot_*.py
+python scripts/plot_report_figures.py
 ```
 
-脚本读取 `DYAN_RUN_DIR` 下 `cuosqp/` 与 `portfolio/` 中的 CSV，并把图写入
-该运行目录的 `figures/`。
-`plot_correctness.py` / `plot_comparison.py` / `plot_phase.py` / `plot_decomposition.py`
-分别对应正确性、四求解器对比、相位图与贡献分解图；它们会在对应 CSV 尚未生成时自动跳过。
+脚本读取 `results/formal/16b9de2/` 下六个已验证 run 的 CSV/JSON，把
+PDF/SVG 写入 `report/figures/`，并把仅供视觉检查的 PNG 预览写入
+`temp_file/figure_previews/`。图、PDF 和结果快照均不进入 Git。
 
 ## 数据来源
 

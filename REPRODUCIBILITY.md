@@ -1,176 +1,196 @@
 # 可复现性记录
 
-本文件是报告 `report/report.tex` 的追溯附录，记录论文正文所引用结果的
-代码版本、运行命令、结果归档位置与审计结论。报告正文不出现运行目录名、
-提交号或指纹；这些信息集中在本文档中，供复核使用。
+本文件记录 `report/report.tex` 所引用数值的代码版本、运行环境、实例协议、
+验证门禁和结果字段。报告正文只引用本文件列出的正式批次；历史
+`d94d6d4` 结果和中间诊断批次不作为当前结论。
 
----
+## 1. 代码版本与结果边界
 
-## 1. 论文结果对应的代码版本
-
-| 项 | 值 |
+| 项目 | 值 |
 |---|---|
 | 仓库 | `https://github.com/Zhang-chengqi/parallel-portfolio-optimization` |
-| 分支 | `main` |
-| 用于产生论文数值的提交 | `d94d6d4`（`Remove release numbers from public docs and narrow the fingerprint`） |
-| 工作区状态 | 干净（`git status` 为空） |
-| 项目指纹 | `174834097c301cc17a9c854f495a7ed5e988b12b70ca54775303d8c28683c4c8` |
-| 结果归档（本地） | `results/formal/` |
+| 实现分支 | `codex/full5-completion` |
+| 项目基线 | `ab053f86457563c420e0b37747c1ed63590feeec` |
+| 正式实验代码提交 | `16b9de2625848c5f550f0b275d76078b6d39683e` |
+| 正式工作区状态 | clean，`git_dirty=false` |
+| 项目指纹 | `2bd8017f91bc17779228cb8556fde384eb3edb23765297c441a8a6268cbd22c9` |
+| 集群外部 run root | `/home/zcq/runs/dyan` |
+| 本地验证快照 | `results/formal/16b9de2/`（被 `.gitignore` 排除） |
 
-正文表格中的数值全部取自上述提交的四个实验批次，四者共享同一提交号与
-同一指纹，`git_dirty=false`。
+`16b9de2` 是产生数值的求解代码提交。此后的文档、表格和报告排版修改不改变
+模型、CUDA 二进制或实验结果；复核数值时应以 manifest 记录的
+`git_commit=16b9de2` 为准，而不是用后续文档提交覆盖该字段。
 
-注意：`results/` 与 `report/*.pdf` 按 `.gitignore` 的策略不入库，因此从
-远端 clone 得到的是**代码与正文**，不是结果文件。结果可以按第 4 节在集群
-上重新生成；第 2 节的路径描述的是归档目录的内部结构，只在保存了归档的
-机器上可见。第 7 节说明后续提交与用于产生数值的提交之间的关系。
+## 2. 正式实验批次
 
----
-
-## 2. 实验批次与结果文件
-
-| 报告章节 | 实验批次 | 结果文件（相对批次目录） |
+| 用途 | run id | manifest |
 |---|---|---|
-| 表 2、图 1、图 2 | `results/formal/persistent/` | `portfolio/full5_constraint_generation_sequential.json`、`..._persistent.json` |
-| 表 3、图 3 | `results/formal/binding/` | `portfolio/binding/binding_n20_N1.json`、`binding_n20_N3.json` |
-| 表 4 | `results/formal/multiperiod/` | `portfolio/full5_constraint_generation_N1.json`、`..._N3.json` |
-| 表 5 | `results/formal/graph/` | `portfolio/full5_constraint_generation_graph.json`、`..._sequential.json` |
-| 审计结论 | — | `results/formal/cluster_audit.md`、`cluster_validate.log` |
+| 小规模模型一致性 | `conformance_16b9de2` | `conformance_16b9de2/manifest.json` |
+| 主实例三方法对比 | `main_16b9de2` | `main_16b9de2/manifest.json` |
+| sequential/persistent 消融 | `persistent_16b9de2` | `persistent_16b9de2/manifest.json` |
+| 多期一致性 | `multiperiod_16b9de2` | `multiperiod_16b9de2/manifest.json` |
+| cut-required binding 实例 | `binding_16b9de2` | `binding_16b9de2/manifest.json` |
+| CUDA Graph 消融 | `graph_16b9de2` | `graph_16b9de2/manifest.json` |
 
-每个批次目录同时包含 `manifest.json`（命令、环境、GPU、二进制哈希、
-逐步耗时）与 `state/*.json`（每个步骤的退出码、日志路径、代码版本）。
-
----
+六个目录都包含 `manifest.json`、`state/*.json`、`portfolio/*.csv`、
+`portfolio/*.json` 和 `logs/`。跨批次审计位于
+`cluster_audit_16b9de2.md`。
 
 ## 3. 硬件与软件环境
 
-| 项 | 值 |
+| 项目 | 值 |
 |---|---|
-| 集群节点 | `node11`，多用户共享节点 |
-| GPU | NVIDIA GeForce RTX 4090，24564 MiB，计算能力 8.9 |
-| CUDA | 12.2.91（`ml CUDA/12.2.0`） |
-| MOSEK | 11.2.4 |
-| Python | 3.10.21（conda 环境 `dyan`） |
-| 编译变体 | `gpu`（单精度）与 `double`（双精度），论文结果取自 `double` |
+| 操作系统 | Ubuntu 20.04.6 LTS |
+| 内核 | Linux 5.15.0-139-generic |
+| CUDA toolkit | 12.2.91（`ml CUDA/12.2.0`） |
+| NVIDIA 驱动 | 535.183.01 |
+| GPU | 8 x NVIDIA GeForce RTX 4090，24564 MiB/卡，计算能力 8.9 |
+| Python | 3.10.21（Conda `dyan`） |
+| NumPy / SciPy | 1.26.4 / 1.15.3 |
+| PyTorch | 2.2.2 |
+| MOSEK | 11.2.4，许可证可用 |
+| CMake | 3.29.0 |
+| 构建架构 | `CMAKE_CUDA_ARCHITECTURES=89` |
 
----
+Windows 支持 Python 测试、CPU 构建和 CUDA 13 smoke build；正式性能结果只来自
+上述 Ubuntu/CUDA 12.2 环境。README 列出了完整的 Windows 支持边界。
 
-## 4. 复现步骤
+## 4. 构建与正式运行
 
 ```bash
 git clone https://github.com/Zhang-chengqi/parallel-portfolio-optimization.git
 cd parallel-portfolio-optimization
-git checkout d94d6d4
+git checkout 16b9de2625848c5f550f0b275d76078b6d39683e
 
 source /etc/profile.d/lmod.sh
 ml CUDA/12.2.0
 conda activate dyan
 
 python -m pytest -q
-python scripts/build.py --skip-cpu --skip-um \
-  --metadata-out "$PWD/cuosqp/build/build_metadata.json"
+python -m compileall -q portfolio scripts experiments tests
+python -m pyflakes portfolio scripts experiments tests
 
 FORMAL=1 \
 RUN_ROOT="$HOME/runs/dyan" \
-PERSISTENT_RUN=persistent_20261005 \
-MULTIPERIOD_RUN=multiperiod_20261005 \
-BINDING_RUN=binding_20261005 \
-GRAPH_RUN=graph_20261005 \
-AUDIT_RUN=cluster_audit_20261005.md \
-bash scripts/cluster_validate.sh "$PWD" 5
+bash scripts/cluster_validate.sh "$PWD" 0
 ```
 
-`cluster_validate.sh` 依次执行环境预检、测试、CUDA 构建、四个实验批次与
-审计，并在 `FORMAL=1` 下强制要求干净工作区、构建 provenance 与仓库外的
-结果目录。
+`cluster_validate.sh` 依次完成：
 
-论文中的三幅图由归档结果直接生成。`scripts/plot_report_figures.py` 自
-`b455f57` 起已纳入 Git；数值运行在 `d94d6d4` 上完成后，切换到当前 `main`
-并从归档 JSON 生成图：
+1. preflight 检查 Ubuntu、CUDA 12.2、GPU 可见性、MOSEK、Python 依赖、
+   pyflakes、Git、外部 run root 的写权限和剩余空间；
+2. 全量 pytest、compileall 和 pyflakes；
+3. 构建 GPU 与 double CUDA 二进制并写入 provenance；
+4. 运行 conformance、main、persistent、multiperiod、binding 和 graph；
+5. 对每个 run 调用严格 `verify_run.py`；
+6. 生成跨批次审计。
+
+正式批次中远端 pytest 为 `190 passed`，CUDA 12.2 构建通过，六个 run 均通过
+严格验证。
+
+## 5. 验证命令
+
+对每个 run 执行：
 
 ```bash
-git switch main
-# 将集群 RUN_ROOT 下的四个批次复制到 results/formal/
+python scripts/verify_run.py "$RUN_ROOT/<run_id>" \
+  --require-clean-git \
+  --require-build-provenance \
+  --require-external-run-root
+```
+
+跨批次审计：
+
+```bash
+python scripts/audit_cluster_results.py \
+  --persistent-run "$RUN_ROOT/persistent_16b9de2" \
+  --multiperiod-run "$RUN_ROOT/multiperiod_16b9de2" \
+  --binding-run "$RUN_ROOT/binding_16b9de2" \
+  --graph-run "$RUN_ROOT/graph_16b9de2" \
+  --require-build-provenance \
+  --require-external-run-root \
+  --require-clean-git \
+  --out "$RUN_ROOT/cluster_audit_16b9de2.md"
+```
+
+审计要求：
+
+- sequential：`halfspace_kernel_launches == sweeps * nh_used`；
+- persistent：`halfspace_kernel_launches == sweeps`；
+- graph：`graph_replays * graph_chunk_sweeps == sweeps`；
+- multiperiod 的 `N=1/3` 均存在、无 timeout、无缺失 pair；
+- binding suite 每个时期档至少加入一条 downside 行。
+
+## 6. 数据与实例协议
+
+固定协议见 `portfolio/data/instance_manifest.json`。
+
+| 文件 | 规范化 SHA256 |
+|---|---|
+| `portfolio/data/FF5_Monthly.csv` | `53585f1413618587a26066ffcf3ee73dc1478b0a6ce70c81ba41e767bd6db4be` |
+| `portfolio/data/ff1000_returns.csv` | `e9c7e07215b652795b49bdc5076b9b10b80ecdf75c2dadcb96ed7d87278f1630` |
+
+主实例参数：
+
+```text
+n=1000, N=1, seed=42
+global_budget=[0.0, 0.80]
+downside_budget=0.000201
+a5pair=0.05
+A_i=max(var(r_i), 1e-12) I_N
+v=u=w0=(1/n, ..., 1/n)
+```
+
+`FF5_Monthly.csv` 使用最后 240 个月窗口。`ff1000_returns.csv` 由局部
+`RandomState(42)` 生成，不修改 NumPy 全局随机状态。`A_i` 与 `v=u` 是实例
+选择，不是原题唯一推导结果；报告明确记录了这一边界。
+
+## 7. 报告数字字段映射
+
+| 报告内容 | 原始字段 |
+|---|---|
+| 主实例规模 | `main_16b9de2/portfolio/full5_comparison.csv` 的 `n,N` |
+| MOSEK 时间与 CI | `method=mosek` 的 `wall_s,ci95_low,ci95_high` |
+| 原始 cuOSQP 失败 | `method=original_cuosqp` 的 `status,wall_s,obj_gap,max_violation` |
+| 改进 cuOSQP | `method=structured_cuosqp` 的 `wall_s,obj_gap,max_violation` |
+| launch/replay | constraint-generation JSON 的 `rounds[*].profile.*` |
+| 阶段时间 | `rounds[*].profile.{equality_s,path_l1_s,pair_l1_s,downside_s,persistent_s,check_s}` |
+| binding 轮次 | `binding_16b9de2/portfolio/binding/binding_n20_N{1,3}.json` |
+| multiperiod | `multiperiod_16b9de2/portfolio/full5_constraint_generation_N{1,3}.json` |
+| 审计表 | `cluster_audit_16b9de2.md` |
+
+## 8. 主要正式数值
+
+主实例 `n=1000, N=1`：
+
+| 方法 | 有效运行 | solver-process 时间 | 最大违反量 | 相对目标 gap | 状态 |
+|---|---:|---:|---:|---:|---|
+| MOSEK | 10/10 | `43.238615 s`，95% CI `[42.857233, 43.619997]` | `6.301e-15` | 参考值 | optimal |
+| 原始 cuOSQP | 0/1 | `131.6163 s` | `1.158e+04` | `5.849e+03` | max_iter |
+| 改进 cuOSQP | 10/10 | `2.145654 s`，95% CI `[2.139969, 2.151339]` | `2.287e-14` | `7.511e-09` | converged |
+
+原始 cuOSQP 没有求出有效解，表中时间只记录失败前的运行时长，不能解释为
+“比 MOSEK 慢”或“比 MOSEK 快”。改进方法的单批次时间比为
+`43.238615 / 2.145654 = 20.15`；该比值仍受共享节点条件约束，报告把它写成
+本批次的观测值，不写成跨环境保证。
+
+## 9. 结果快照与图表
+
+本地快照位于忽略跟踪的 `results/formal/16b9de2/`。从快照生成图：
+
+```bash
 python scripts/plot_report_figures.py
 ```
 
-绘图脚本只读取归档 JSON，不重新求解，因此切换到 `main` 不会改变论文
-数值。图 PDF 与正文 PDF 当前不纳入 Git，需要本地生成。
+脚本只读取上述六个 run，不重新求解，也不使用 stdout 或手工表。输出为
+`report/figures/*.pdf` 与 `*.svg`；PNG 预览写到忽略目录仅供视觉检查。
+正文 PDF、图和结果快照均不推送到 GitHub。
 
----
+## 10. 历史批次处理
 
-## 5. 数值一致性核对
-
-复核正文表格时，可直接比较以下字段（全部位于各批次的
-`portfolio/full5_constraint_generation_*.json` 与 `binding/*.json`）：
-
-| 正文位置 | JSON 字段 |
-|---|---|
-| launch 次数、sweep 数、replay 数 | `runs[0].rounds[0].profile.halfspace_kernel_launches`、`.sweeps`、`.graph_replays` |
-| 求解时间 | `runs[0].timings.solver_process_wall_s`；阶段时间在 `rounds[0].profile.*_s` |
-| 目标值、gap、违反量 | `runs[0].objective`、`.obj_gap`、`.max_violation`、`.violated_1e-5` |
-| 约束生成轮次 | `runs[0].rounds[*].included_downside`、`.new_rows`、`.stop_reason` |
-| 行分类交叉检查 | `runs[0].rounds[*].screen_consistency` 与 `profile.screen_*` |
-
-行分类交叉检查的语义：solver 进程在每轮结束前对导出投影集重新计算每行
-slack，并打印 `[screen]` 记录；Python 侧用同一容差复算同一份数据，逐项
-比较导出行数、违反行数、active 行数、near-active 行数与 inactive 行数。
-两侧的 `active` 均定义为 $|\mathrm{slack}|\le\tau$。任一计数不一致、或
-记录缺失，该轮直接判失败。本提交对应的四个批次共 16 个轮次全部通过。
-
----
-
-## 6. 计时可分辨精度
-
-本批实验所在节点为多用户共享节点。同一实例在不同批次之间的 solver
-进程时间波动可达 10% 以上；同一批次内与本次改动无关的量（MOSEK 参考解
-时间、问题导出时间）也会同向变化。因此：
-
-- 报告中的 launch 次数、sweep 数、目标值、gap 与违反量是确定性量，可用于
-  结论；
-- 求解时间只作为单次实测值报告，不用于比较两种执行方式的效率；
-- 若需要给出时间结论，必须改为在同一时段内交替重复的受控 A/B 计时，
-  并同时记录节点负载与 GPU 时钟。
-
----
-
-## 7. 与历史批次的差异
-
-论文正文只报告上述单一代码版本的结果。此前批次的差异记录在此，避免与
-正式结论混淆：
-
-| 批次 | 差异 | 处理 |
-|---|---|---|
-| 首个启用行分类交叉检查之前的批次 | 未启用该检查，且一致性字段存在误报 | 不作为论文证据；其数值与当前批次在浮点精度内一致 |
-| 更早的中间批次 | 源码、模型或运行协议与当前版本不同 | 仅保留为历史诊断，见 `report/result_audit.md` |
-
-以上历史目录已从 `results/` 移出并归档到工作区之外的备份包，不再随
-工作区保留。
-
-四次独立批次给出的对照比值（逐行 launch 的 solver 进程时间 ÷ persistent
-sweep 的 solver 进程时间）分别为 $0.9896$、$0.9724$、$1.0826$ 与
-$1.1487$：符号在不同批次之间不一致，且批次间波动远大于两种执行方式的
-差异。这本身就是正文不声明时间加速的依据。
-
----
-
-## 8. 后续提交与产生数值的提交的关系
-
-产生论文数值的提交是 `d94d6d4`，也是四个正式 manifest 记录的提交。当前
-`main` 在该提交之后还包含报告排版、封面资源与文档修订，这些变化不重新定义
-论文数值。提交历史中与数值相关的变化如下：
-
-| 提交 | 内容 | 对数值的影响 |
-|---|---|---|
-| `a2ce5917` | 行分类交叉检查修复 | 数值一致性不变 |
-| `b455f57` | 报告改写为论文式实验章 | 无 |
-| `721ad10` | 图表标签中文化 | 无 |
-| `ab89946`、`0eb59a9` | 报告说明与第三幅图 | 无 |
-| `f534c66` | 复现记录与仓库边界说明 | 无 |
-| `f0f4104` | 图语义与验证门禁修订 | 无 |
-| `e13706b` | 指纹行尾规范化与默认 run id | 指纹定义改变；数值不变 |
-| `ddf4abf` | 历史结果归档说明 | 无 |
-| `d94d6d4` | 公开文档去版本号、指纹收紧到数值输入（产生当前正式数值） | — |
-
-复核时若发现后续提交上的重跑结果与论文数值不一致，应视为代码或环境发生
-了未记录的变化，而不是数值本身的性质。
+- `d94d6d4` 以及更早 pilot 只保留为历史参考，不能作为当前源码证据。
+- `283b1c6` 批次的 `main` 因共享 slack 分解 residual 固定为 `2e-4` 而失败，
+  已由 `sync_decomposition_kernel` 修复。
+- `6efde7c` 批次的 Graph profile 缺少 `sweeps` 字段，已由 `16b9de2` 修复。
+- 正式报告不替换、不删除原始 cuOSQP 的失败样本，也不把 max_iter 行当作
+  成功运行。

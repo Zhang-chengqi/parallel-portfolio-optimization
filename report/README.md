@@ -6,9 +6,10 @@
 |---|---|
 | `report.tex` | 当前正式中文报告，含学校封面、页眉与目录（UTF-8 with BOM，请保持该编码） |
 | `report.pdf` | 本地编译产物，不纳入 Git |
-| `figures/fig_launch_count.pdf` | 图 1，本地生成，不纳入 Git |
-| `figures/fig_phase_time.pdf` | 图 2，本地生成，不纳入 Git |
-| `figures/fig_binding_rounds.pdf` | 图 3，本地生成，不纳入 Git |
+| `figures/fig_main_comparison.pdf` | 主实例三方法对比，本地生成，不纳入 Git |
+| `figures/fig_launch_count.pdf` | host 侧启动/replay 次数，本地生成，不纳入 Git |
+| `figures/fig_phase_time.pdf` | 阶段时间分解，本地生成，不纳入 Git |
+| `figures/fig_binding_rounds.pdf` | binding 逐轮进展，本地生成，不纳入 Git |
 | `school.png` | 封面校徽 |
 | `archive/report_legacy.tex` | 旧版正文，仅作本地历史记录，不纳入 Git |
 | `scripts/` | 早期实验绘图脚本，读取运行目录下的 CSV |
@@ -35,11 +36,12 @@ cd ..
 python scripts/plot_report_figures.py
 ```
 
-该脚本读取 `results/formal/` 下归档的运行结果，不需要 GPU，也不需要重新
-求解。图内标签使用中文（宋体 + Times New Roman），方法名保留英文。
+该脚本读取 `results/formal/16b9de2/` 下六个已验证 run，不需要 GPU，也不
+需要重新求解。图内标签使用中文字体和 Arial，方法名保留英文；PDF/SVG 是
+正式矢量产物，PNG 只写到忽略目录做视觉检查。
 
-图 PDF 与正文 PDF 目前不纳入 Git：克隆仓库后需要先把集群正式运行结果
-复制到 `results/formal/`，再运行上面的脚本生成图，最后执行 `xelatex`
+图 PDF 与正文 PDF 不纳入 Git：克隆仓库后需要先把集群正式运行结果复制到
+`results/formal/16b9de2/`，再运行上面的脚本生成图，最后执行 `xelatex`
 编译正文。归档运行结果目录同样不在仓库内。
 
 ## 论文数字的来源

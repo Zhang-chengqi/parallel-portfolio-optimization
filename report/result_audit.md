@@ -1,70 +1,73 @@
 # 实验结果与报告一致性审计
 
-更新时间：2026-10-29
+更新时间：2026-10-30
 
-完整复现协议以 [`../REPRODUCIBILITY.md`](../REPRODUCIBILITY.md) 为准。本文只记录
-当前可进入报告的正式结果和不能进入报告的历史材料。
+唯一有效正式批次为实验代码提交
+`16b9de2625848c5f550f0b275d76078b6d39683e` 产生的六个 run。完整环境、
+命令和字段映射见 [`../REPRODUCIBILITY.md`](../REPRODUCIBILITY.md)。
 
-## 1. 当前正式结果
+## 1. 可进入报告的结果
 
-当前实现分支尚未生成最终正式实验批次，因此本版报告不得引用任何旧的
-目标值、求解时间、speedup、launch 收益或 binding 数字。
+| run id | 报告用途 | 验证状态 |
+|---|---|---|
+| `conformance_16b9de2` | 五约束模型小规模一致性 | 严格 verifier 通过 |
+| `main_16b9de2` | MOSEK、原始 cuOSQP、改进 cuOSQP 主对比 | 严格 verifier 通过 |
+| `persistent_16b9de2` | sequential/persistent launch 消融 | 严格 verifier 与 audit 通过 |
+| `multiperiod_16b9de2` | `N=1/3` 多期一致性 | 严格 verifier 与 audit 通过 |
+| `binding_16b9de2` | cut-required 实例的 exact constraint generation | 严格 verifier 与 audit 通过 |
+| `graph_16b9de2` | CUDA Graph replay 消融 | 严格 verifier 与 audit 通过 |
 
-正式结果必须同时满足：
+本地快照位于 `results/formal/16b9de2/`，不进入 Git。跨批次审计为
+`cluster_audit_16b9de2.md`。
 
-1. 来自冻结后的新 Git commit；
-2. 写入仓库外 `RUN_ROOT`；
-3. 有 `manifest.json`、`state/*.json`、原始 CSV/JSON 和日志；
-4. 通过 `scripts/verify_run.py` 的干净提交、外部运行目录和二进制
-   provenance 门禁；
-5. 通过 `scripts/audit_cluster_results.py` 的 launch/replay 不变量检查。
+## 2. 报告必须保留的负结果
 
-## 2. 历史材料效力
+- 主实例原始 cuOSQP 在 20,000 次迭代后状态为
+  `maximum iterations reached`；
+- 原始 cuOSQP 的有效运行数为 `0/1`，最大 violation
+  `1.158e+04`，相对 gap `5.849e+03`；
+- 因此 `131.6163 s` 只表示失败前的运行时长，不能用于声明速度或质量；
+- 时间结论必须保留有效运行数、失败数和 95% CI；
+- shared-node 单批次时间差不能写成稳定 wall-clock 加速。
 
-旧 `d94d6d4` 批次及更早 pilot 结果只保留为历史参考，不能作为当前源码的
-正式证据。旧结果使用的源码、实例参数、CUDA 构建、数据文件或运行环境与
-当前冻结流程不一致时，必须重新运行，不能修补或复制旧数字。
+## 3. 当前正式数值
 
-## 3. Binding 判定
+主实例 `n=1000, N=1`：
 
-`cut_required` 只表示：在移除完整 downside group (5) 后得到的 relaxed
-MOSEK 解上，至少一条原始 downside 行满足 `slack < -active_tol`。
+| 方法 | 有效运行 | 时间 | violation | 相对 gap |
+|---|---:|---:|---:|---:|
+| MOSEK | 10/10 | `43.238615 s` | `6.301e-15` | 0 |
+| 原始 cuOSQP | 0/1 | `131.6163 s` | `1.158e+04` | `5.849e+03` |
+| 改进 cuOSQP | 10/10 | `2.145654 s` | `2.287e-14` | `7.511e-09` |
+
+两轮 constraint generation 累计：
+
+- sequential launch `302,640`；
+- persistent block launch `660`；
+- CUDA Graph replay `66`，图内仍执行 `302,640` 个 halfspace 节点。
+
+## 4. Binding 判定
+
+`cut_required` 只表示在移除完整 downside group (5) 后得到的 relaxed MOSEK
+解上，至少一条原始 downside 行满足 `slack < -active_tol`。
 
 - `active` 和 `near_active` 不能代替 `violated`；
 - `cut_required` 不等于 wall-clock speedup；
-- 允许一个实例被 exact constraint generation 选中，也不代表所有实例都会
-  获得时间收益；
-- relaxed 解没有负 slack 时必须判定为 `none`。
+- 两个正式 binding 实例的 cut fraction 均为 `0.4`；
+- `N=1` 第 0 轮违反 8 行，加入 8 行后第 1 轮违反 0 行；
+- `N=3` 第 0 轮违反 24 行，加入 24 行后第 1 轮违反 0 行。
 
-## 4. 正式结果验收链
+## 5. 历史材料效力
 
-冻结新 commit 后运行：
+- 旧 `d94d6d4` 批次不能作为当前证据；
+- `283b1c6` 的 main 批次因 slack 分解 residual 固定为 `2e-4` 而无效；
+- `6efde7c` 的 Graph profile 缺少 `sweeps`，不能进入最终报告；
+- 历史批次只用于解释问题演进，不替换正式结果。
+
+## 6. 复现图表
 
 ```bash
-FORMAL=1 RUN_ROOT="$HOME/runs/dyan" bash scripts/cluster_validate.sh "$PWD" 0
-python scripts/verify_run.py "$RUN_DIR" \
-  --require-clean-git \
-  --require-build-provenance \
-  --require-external-run-root
-python scripts/audit_cluster_results.py \
-  --persistent-run "$PERSISTENT_RUN" \
-  --multiperiod-run "$MULTIPERIOD_RUN" \
-  --binding-run "$BINDING_RUN" \
-  --graph-run "$GRAPH_RUN" \
-  --require-build-provenance \
-  --require-external-run-root \
-  --require-clean-git \
-  --out "$AUDIT_OUT"
+python scripts/plot_report_figures.py
 ```
 
-实际 run id、commit、fingerprint 和 manifest 路径在正式批次完成后再写入
-`REPRODUCIBILITY.md` 与 `docs/PROJECT_STATUS.md`。
-
-## 5. 当前边界
-
-- inactive-row screening、persistent sweep 和 CUDA Graph 是待验证的执行布局，
-  当前没有新的正式时间结论；
-- persistent/Graph 的 launch 次数下降不能自动解释为 wall-clock 加速；
-- 多 GPU 实验并行的是不同 seed，不是单个实例的跨 GPU 分解；
-- Fama-French 数据生成的是研究基准，不代表真实可交易收益；
-- 当前实例固定 `v=u=w0`，不支持任意 `v_i != u_i`。
+脚本只读取 `results/formal/16b9de2/`。PDF/SVG 与正文 PDF 不纳入 Git。

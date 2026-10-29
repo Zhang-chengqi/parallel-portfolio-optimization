@@ -91,24 +91,29 @@
 该模型同时包含资产风险、路径偏离 $L^1$、完整成对差分 $L^1$ 以及逐资产
 downside 耦合约束。显式展开后，问题仍保持稀疏的局部变量块，但 pair-L1
 预算行和 downside 行会产生随资产数二次增长的非零元与大量串行投影步骤，
-因此它是典型的“稀疏变量、结构化稠密行”二次规划，而不是普通稠密 QP。
+因此它是典型的“稀疏变量、结构化稠密行”二次规划，普通稠密 QP 假设不适用。
 
 本文保留 cuOSQP 的稀疏 ADMM、GPU PCG 和原始五约束模型，围绕结构化行工作
-提出三项可验证设计：基于完整行诊断的精确 downside 约束生成、连接 Python
-与 CUDA 的行元数据和可校验的二进制 row plan 接口，以及在单个持久 block 内保持原顺序与
-correction 语义的 halfspace sweep。本文同时给出模型的 lifted QP 等价形式、
+提出四项可验证设计：在耦合 halfspace 投影后同步非负 slack 分解；基于完整
+原始行诊断的精确 downside 约束生成；连接 Python 与 CUDA 的行元数据和
+可校验的二进制 row plan；以及在单个持久 block 或 CUDA Graph 内保持原顺序
+与 correction 语义的 halfspace sweep。本文同时给出 lifted QP 等价形式、
 约束生成的条件精确性、persistent 更新与逐行 Dykstra 的等价关系，以及完整
 的运行审计协议。
 
-数值实验中，persistent sweep 把 halfspace kernel launch 次数由
-$50\,400$ 降至 $12\,600$；CUDA Graph 把 host 侧启动调用由 $12\,600$ 次
-kernel launch 合并为 $1\,260$ 次 graph replay，图内 halfspace 节点数
-不变。三条路径的目标值、相对 gap 和最大违反量在浮点精度内一致，说明
-上述改动改变的是执行布局而非投影语义。在 $n=20$ 的 cut-required 实例上，
-约束生成按轮次恢复了被松弛
-问题忽略的 downside 行。求解时间在同一实例的不同批次间波动可达
-$10\%$ 以上，本文因此只报告确定性的 launch 与 replay 计数，不把求解
-时间差异或启动次数解释为效率收益。
+主实例 $n=1000,N=1$ 有 1,002,000 个变量、1,505,503 条约束和 5,007,000 个
+$A$ 非零元。原始 cuOSQP 在 20,000 次迭代后仍给出最大违反量
+$1.158\times10^4$，没有形成有效解。加入 slack 同步和结构化执行后，改进
+cuOSQP 的 10 次运行全部收敛，均值为 $2.145654$ s，最大违反量
+$2.287\times10^{-14}$，相对 MOSEK 的目标 gap 为 $7.511\times10^{-9}$；
+同一批次的 MOSEK 10 次均值为 $43.238615$ s。两轮约束生成中，persistent
+路径把 halfspace kernel launch 从 $302\,640$ 降到 $660$，CUDA Graph 把
+host 侧调用压到 $66$ 次 replay，图内节点数仍为 $302\,640$。共享节点上的
+单批次时间差异只作为实测记录，本文不据此声明稳定 wall-clock 加速。
+
+在 $n=20$ 的 cut-required 实例上，约束生成在第 0 轮分别发现 8 和 24 条
+违反的 downside 行，加入后第 1 轮 violated 行数归零。多期 $N=3$ 实例也
+通过统一精度门禁，但两档 multiperiod 均不需要追加 downside 行。
 
 \noindent\textbf{关键词：} 二次规划；交替方向乘子法；GPU 计算；Dykstra
 投影；投资组合优化；约束生成
@@ -121,9 +126,8 @@ $10\%$ 以上，本文因此只报告确定性的 launch 与 replay 计数，不
 贡献界、路径/成对 $L^1$ 预算，以及逐资产 downside 风险约束。若把正负部
 变量和 pair difference 变量显式展开，问题的变量数和 pair 变量个数随资产
 数 $n$ 二次增长，而 pair-L1 预算行本身也包含 $O(n^2)$ 个非零元；downside
-行又把这些 pair 变量按资产重新聚合。由此产生的困难不是单纯“变量多”，而是
-稀疏分解子问题与长投影行、顺序 Dykstra 更新和高频 CUDA kernel launch
-之间的耦合。
+行又把这些 pair 变量按资产重新聚合。困难来自稀疏分解子问题与长投影行、
+顺序 Dykstra 更新和高频 CUDA kernel launch 之间的耦合。
 
 本文将 \texttt{sol\_constraints.pdf} 的五约束模型作为不可替换的研究对象，
 不把它简化成全局预算 Markowitz 问题，也不声称提出首个 GPU ADMM 求解器。
@@ -140,14 +144,14 @@ downside 约束保持精确。
 \begin{enumerate}[leftmargin=2em]
   \item 给出完整五约束投资组合问题的 lifted QP 等价表示，并逐项证明现有
         代码的行、变量、目标函数和可行性检查与原始模型一致；
+  \item 定位并修复耦合 halfspace 投影后共享 slack 被裁剪为零所导致的
+        等式分解残差，使最终 $w$ 与 $s^\pm,q^\pm$ 重新满足精确非负分解；
   \item 设计精确 downside 约束生成流程：只把经完整原始行检查确认违反的
         行加入下一轮，明确其对偶解释、停止条件和数值容差语义；
   \item 设计保持 Dykstra row order 和 correction 语义的 persistent
-        halfspace sweep，并用 launch-count 不变量和数值一致性测试区分
-        “执行布局变化”与“近似投影变化”；
-  \item 建立从 Python 模型、FUL8 问题二进制、行元数据、二进制 row plan、
-        CUDA profiling 到运行审计结果的完整可复现链，其复现入口与版本
-        记录见仓库的 \texttt{REPRODUCIBILITY.md}。
+        sweep 与 CUDA Graph 路径，并用 launch-count 不变量和数值一致性
+        测试区分执行布局变化与近似投影变化。所有正式数字由干净提交、外部
+        run root、manifest、严格 verifier 和跨批次 audit 串联。
 \end{enumerate}
 
 本文不把 inactive-row screening 写成一般 dense-active 加速，不把单 GPU
@@ -181,7 +185,7 @@ coupling 同时存在时的 row-generation 或结构化投影方案，这正是�
 
 ReLU-QP 将 ADMM 迭代重写为 weight-tied ReLU network，在 dense condensed
 MPC 上取得很强的 GPU 性能 \cite{bishop2024}。其作者明确指出方法无法利用
-矩阵稀疏性，且约束数增大时相对稀疏求解器的优势会下降。因此，ReLU-QP
+矩阵稀疏性，且约束数增大时相对稀疏求解器的优势会下降。ReLU-QP 因此
 证明了 dense GPU QP 的潜力，却不能直接替代 cuOSQP 的稀疏/内存优势。
 
 qpBAMM 代表另一种结构优先思路：把 ADMM splitting 改造成
@@ -214,8 +218,8 @@ fused-lasso/ADMM 类分解。本文的 pair graph 是完整图，且 downside �
 \end{equation}
 可以通过排序、前缀和和秩查询在 $O(n\log n)$ 时间评估，而不必逐条扫描
 $O(n^2)$ 个 pair 项。该原语适合做完整 row 诊断和约束生成，但不能自动
-提供带 correction 的精确投影；本文因此把排序-前缀和限定为 row evaluation
-基础，而不是把“快速计算 slack”偷换成“已解决投影”。
+提供带 correction 的精确投影；本文因此只把排序-前缀和限定为 row
+evaluation 基础，不把“快速计算 slack”写成“已解决投影”。
 
 \subsection{Active set、约束生成与 screening}
 
@@ -251,7 +255,7 @@ Markowitz 均值--方差模型提供了风险收益权衡的基础 \cite{markowi
 求解器生态，而是把“完整投资组合的 pair/downside 结构化稠密行”作为固定
 应用层，研究在 cuOSQP ADMM/Dykstra 语义下的可审计扩展。
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \small
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.16\linewidth}
@@ -321,10 +325,11 @@ $A_i\succeq0$。原始问题最大化
 
 约束 (4) 包括 path-deviation 和 pair-deviation 两个 $L^1$ 预算：
 \begin{equation}
-\sum_{i,t}a^L_{i,t}|w_{i,t}-v_{i,t}|\le T_{\mathrm{path}},
+\sum_i a^L_{i,t}|w_{i,t}-v_{i,t}|\le T_{\mathrm{path},t},
 \qquad
-\sum_{t}\sum_{i<j}b^L_{ij,t}|w_{i,t}-w_{j,t}|
-\le T_{\mathrm{pair}}.
+\sum_{i<j}b^L_{ij,t}|w_{i,t}-w_{j,t}|
+\le T_{\mathrm{pair},t},
+\qquad t=1,\ldots,N.
 \end{equation}
 
 约束 (5) 为逐资产、逐时期的 downside 风险行：
@@ -366,17 +371,16 @@ $L^1$ 辅助变量的非负线性成本。所有辅助变量非负，原目标�
 $w$ 块的 \texttt{original\_objective} 重新计算，而可行性通过只提取原始
 $A,l,u$ 的逐行检查重新验证。
 
-需要单独声明一处近似：导出给求解器的二次矩阵不是上面的 $P$，而是
+代码构造的 QP 二次矩阵为 $P=2\gamma A+10^{-8}I$。对角正则不来自原题，
+作用是在辅助变量块上消除数值零曲率；对当前实例，它的量级低于求解容差，
+但报告仍把它视为 $O(10^{-8})$ 的数值扰动，不声称数学上完全无扰动。
+MOSEK 直接求解该 $P,q,A,l,u$。自写 GPU ADMM 路径在每个近端子问题中使用
 \begin{equation}
-P_{\mathrm{export}}=I+\tau P,
+P_{\mathrm{prox}}=I+\tau P,\qquad q_{\mathrm{prox}}=\tau q,
 \end{equation}
-其中额外加入的单位阵系数来自 ADMM 的近端项 $\|x-x^k\|^2/2$，属于算法
-本身；但代码在构造原始 $P$ 时还额外加入了一个固定的对角正则
-$10^{-8}I$。该项不来自任何模型约束，作用是避免辅助变量块出现零曲率。
-因此本实现求解的是原问题的一个 $O(10^{-8})$ 扰动版本，而不是严格等价
-形式。对当前报告的实例，该扰动远小于精度门限和实测 gap，不影响任何
-结论；但“等价”一词只在忽略该正则的意义上成立，正式文字不做更强的
-声明。
+这是近端算子 $\frac12\|x-x^k\|^2+\tau(\frac12x^\top Px+q^\top x)$ 的
+标准缩放表示，不改变 ADMM 的原始目标。两条路径的最终精度都回到原 $w$
+上的目标值和原始 $A,l,u$ 上的约束违反量检查。
 
 \subsection{结构化稠密性}
 
@@ -397,11 +401,92 @@ P=\frac{n(n-1)}2.
         个 CUDA kernel launch。
 \end{itemize}
 
-因此，把整个 $A$ 简单视为普通稀疏矩阵会掩盖一个事实：局部非零元虽稀疏，
+把整个 $A$ 简单视为普通稀疏矩阵会掩盖一个事实：局部非零元虽稀疏，
 行工作却呈高质量结构化密集。后续 profiling、约束生成和 persistent sweep
 都是围绕这个问题定义的。
 
-\section{ADMM、OSQP 与 Dykstra 算法基础}
+\section{测试实例构造}
+
+\subsection{Fama--French 数据与参数协议}
+
+实例协议固定在 \texttt{portfolio/data/instance\_manifest.json}。FF5 月度数据
+取最后 240 个月窗口；1000 个资产的收益由局部 \texttt{RandomState(42)}
+生成，种子和局部 RNG 不修改 NumPy 全局状态。数据文件进入测试前记录规范化
+SHA256，避免不同换行约定造成哈希漂移。
+
+主实验的线性收益系数取 $\alpha_{i,t}=1$，风险权重 $\gamma=1$，path-L1
+系数 $\kappa_{\mathrm{dev}}=0.5$，pair-L1 系数
+$\kappa_{\mathrm{pair}}=0.15$。题面没有规定风险矩阵 $A_i$，主实验采用
+\begin{equation}
+A_i=\max(\mathrm{var}(r_i),10^{-12})I_N.
+\end{equation}
+该选择半正定并保留时间独立结构，但不是原题唯一答案。敏感性测试在
+$n=20$ 和 $n=100$、$N=3$ 上另用非对角正定矩阵，确认目标块和约束可行域
+不为对角特例所限。
+
+参考点在题面中没有指定。为了在当前共享 $s^\pm$ 布局下保持语义一致，
+正式实例统一取
+\begin{equation}
+w_0=(1/n,\ldots,1/n)^\top,\qquad v=u=w_0.
+\end{equation}
+因此同一组 path slack 同时用于目标 $|w-v|$、约束 (4a) 和约束 (5) 的
+reference-negativity 项。代码记录
+\texttt{reference\_policy="common\_v\_u"}；若未来需要 $v\neq u$，必须增加
+独立的 slack 块，不能沿用当前布局。
+
+\subsection{实例族}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}lXrrr@{}}
+\toprule
+实例族 & 用途 & $n$ & $N$ & 主要参数 \\
+\midrule
+conformance & 五约束逐行一致性 & 5/10/20 & 1/3 & seed 42 \\
+main & 三方法主对比 & 1000 & 1 &
+$B=[0,0.80]$，$S=0.000201$，$a_{5,\mathrm{pair}}=0.05$ \\
+multiperiod & 多期链路检查 & 100 & 1/3 &
+$B=[0,0.90]$ / $[0,2.70]$，$S=0.01$ \\
+binding & cut-required 约束生成 & 20 & 1/3 &
+$\alpha$ spread 5，$S=0.002$，每资产上界 0.8 \\
+\bottomrule
+\end{tabularx}
+\caption{正式实例族。$B$ 为实验附加的全局权重压力行，$S$ 为 downside
+预算。$B$ 只加入实例，不替换原题五类约束中的任何一类。}
+\label{tab:instances}
+\end{table}
+
+原题没有单独给出全局权重预算，因此代码把
+$\sum_{i,t}w_{i,t}\in B$ 记录为可选附加行。主实验和 binding 实验使用该行
+制造跨资产耦合；关闭该行时，五类原始约束和 lifted 分解仍保持不变。
+
+主实例显式展开后有 1,002,000 个变量、1,505,503 条约束和 5,007,000 个
+$A$ 非零元，其中 499,500 个 pair 对应每期 999,000 个 pair-L1 非零元。
+表~\ref{tab:instances} 里的参数同时用于 MOSEK、原始 cuOSQP、改进 cuOSQP
+和重复计时，避免为不同方法替换实例。
+
+\section{MOSEK 参考求解}
+
+MOSEK 路径直接接收 lifted QP 的稀疏矩阵 \cite{mosek}。建模步骤为：
+
+\begin{enumerate}[leftmargin=2em]
+  \item 令全部 lifted 变量为 free variable，非负性由约束 (6) 的显式行保证；
+  \item 只提交 $P$ 的下三角一次，目标线性项提交为 $q$，目标方向设为
+        minimize；
+  \item 将每个约束的有限上下界映射为 MOSEK 的区间、下界或上界，双侧都无界
+        的行走 free bound；
+  \item 调用 interior-point optimizer，只接受
+        \texttt{solsta.optimal}；
+  \item 从 $w$ 块重新计算 original objective，并对原始 $A,l,u$ 计算最大
+        violation 与 $s/q$ 分解残差。
+\end{enumerate}
+
+引用求解使用 1 次 warm-up 后 10 次独立优化，报告均值和 95\% CI。MOSEK
+只用于参考解与模型一致性检查；它的时间包含 Python 建模和 MOSEK
+interior-point 求解，和 cuOSQP 的 solver-process 时间分开标记。
+
+\section{cuOSQP 方法原理}
 
 \subsection{ADMM splitting}
 
@@ -480,23 +565,94 @@ z^+=z+p_j-\alpha_jg_j.
 若 $\alpha_j=0$ 但 $p_j\neq0$，直接跳过该 row 仍可能改变后续 correction；
 因此不能把“当前 slack 非负”简单等同于“可以安全删除 row”。
 
-\subsection{约束生成的条件精确性}
+\section{原始 cuOSQP 求解完整模型}
 
-设完整 downside 行集合为 $\mathcal D$，第 $k$ 轮 active set 为
-$\mathcal A_k\subseteq\mathcal D$。求解松弛问题后获得 $z_k$，并对所有
-原始行计算 $s_i(z_k)=S_i-F_i(z_k)$。若某行满足
-\begin{equation}
-s_i(z_k)<-\tau_{\mathrm{active}},
-\end{equation}
-则把它加入下一轮。若最终轮满足
-\begin{equation}
-\min_{i\in\mathcal D}s_i(z^\star)\ge-\tau_{\mathrm{active}},
-\end{equation}
-则 $z^\star$ 在显式容差下可行；在精确求解且
-$\tau_{\mathrm{active}}=0$ 时，它满足完整问题。若达到最大轮数时仍有
-违反行，运行必须失败，不能把不完整结果解释为近似精确解。
+原始路径不做 downside 约束生成，也不合并 halfspace launch。它把完整
+$P,q,A,l,u$ 导出后交给 cuOSQP CLI，采用 double precision、$\rho=1$、
+$\sigma=1$、内部精度 $10^{-4}$ 和 20,000 次最大迭代。外部门限固定为
+violation $10^{-5}$、相对 gap $10^{-4}$。同一实例的 MOSEK 解作为参考，
+原目标值和所有 violation 均在原始 $w$ 上重算。
 
-\section{结构化 cuOSQP 扩展}
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+方法 & 状态 & 有效运行 & 时间 (s) & violation / gap \\
+\midrule
+MOSEK & optimal & 10/10 & $43.238615$ &
+$6.301\times10^{-15}$ / 0 \\
+原始 cuOSQP & max\_iter & 0/1 & $131.6163$ &
+$1.158\times10^{4}$ / $5.849\times10^{3}$ \\
+\bottomrule
+\end{tabular}
+\caption{$n=1000,N=1$ 主实例上原始 cuOSQP 与 MOSEK 的结果。原始 cuOSQP
+未通过可行性或目标精度门禁，其时间只表示失败前运行时长。}
+\label{tab:original-baseline}
+\end{table}
+
+原始 cuOSQP 在第 20,000 次迭代结束时的原目标值为
+$4.093636633\times10^3$，相对 MOSEK 参考的 gap 为
+$5.849\times10^3$，最大约束违反量为 $1.158\times10^4$。这些数值说明
+求解器没有接近参考解；把它和 MOSEK 的 43.24 s 直接相除不能得到有意义的
+加速比，因为两个算法在表中完成的不是同一个精度目标。
+
+失败路径本身仍然可比较：MOSEK 在 10 次有效运行中均得到
+$6.301\times10^{-15}$ 的 violation；原始 cuOSQP 的一次运行在达到迭代上限
+时，violation 比验收门限高九个数量级。表~\ref{tab:original-baseline}
+因此只支持“原始全量导出无法求解该实例”，不支持“MOSEK 比 cuOSQP 慢”。
+
+\section{失效原因分析}
+
+\subsection{结构化长行与逐行投影}
+
+主实例的 $A$ 只有 5,007,000 个非零元，但行工作分布极不均匀。pair-L1
+预算单行包含 $999\,000$ 个正负部变量；1,000 条 downside 行每行又聚合
+约 1,000 个 pair 项。ADMM 的分裂子问题仍是稀疏的，$z$-update 却需要沿
+这些长行执行顺序 Dykstra，而且 row order 和 correction 都不能随意交换。
+
+原始实现按 halfspace 逐行启动。主实例有 1,004 条导出 halfspace，
+20,000 次外层或 Dykstra 迭代会形成千万级 row 调用和相应同步。GPU 加速
+了 PCG、SpMV 和逐元素投影，但主机侧仍需逐行提交请求；pair/downside 的
+长行本身又难以由普通逐元素 kernel 覆盖。这个结构解释了为什么仅替换
+线性代数后端不足以恢复可行性。
+
+\subsection{共享 slack 的非负裁剪}
+
+后续 structured 诊断还暴露了另一个独立问题。全局预算把 $w$ 向下压时，
+path slack 同时参与 $s^+-s^-=w-v$、path-L1 预算和 downside 行。
+顺序 halfspace 投影把 $s^\pm$ 裁剪到非负后，可能留下
+$s^+=s^-=0$，而 $w-v$ 仍为负；下一轮没有核函数重新建立该分解。
+在主实例 round 0 中，这一残差固定在 $2.0\times10^{-4}$，使 equality
+residual 不再下降。
+
+该残差不能靠放宽容差解决。只要最终 $x$ 的 $s/q$ 不满足精确非负分解，$w$
+即使满足全局预算，也不能代表 lifted QP 的可行点。修复必须放在每次
+耦合 halfspace sweep 之后；仅在 Python 侧放宽 feasibility 门禁不成立。
+
+\subsection{约束生成不能替代完整性检查}
+
+原始 cuOSQP 的失败不能通过“直接跳过 inactive downside 行”修复。小 slack
+没有安全 screening certificate；一旦错误删除真正 binding 的行，后续解
+仍可能通过导出子问题检查，却违反原始 downside 约束。因此改进必须同时
+保留完整的原始行诊断，并显式记录 active set、fallback 和最终 violation。
+
+\section{改进 cuOSQP 方法}
+
+\subsection{非负分解同步}
+
+每次顺序 halfspace sweep 完成后，新增的
+\texttt{sync\_decomposition\_kernel} 对每个 path slack 和 pair slack 执行
+配对重建：
+\begin{align}
+a&=\max(w-v,0), & b&=\max(v-w,0),\\
+s^+&=a,\quad s^-=b,
+\end{align}
+pair 块使用同样的 $w_i-w_j$ 正负部重建。该操作保持
+$s^+-s^-=w-v$ 和 $s^\pm\ge0$ 同时成立，并把下一轮 equality projection
+的输入重新放回可行分解面。修复后，round 0 的 $2\times10^{-4}$ 固定残差
+消失，round 1 在 1,000 条 downside 行加入后达到
+$1.421\times10^{-14}$ 的最大 violation。
 
 \subsection{排序-前缀和 row evaluation}
 
@@ -516,8 +672,8 @@ w_{(1),t}\le w_{(2),t}\le\cdots\le w_{(n),t},
 \begin{equation}
 G_i(w_t)=r_iw_{i,t}-\Pi_{r_i,t}.
 \end{equation}
-因此，在 $O(n\log n)$ 排序和 $O(n)$ 前缀和后，全部 downside 行可以在
-$O(n)$ 个查询内完成评估，而不是逐条重新扫描 $O(n^2)$ 个 pair 非零元。
+在 $O(n\log n)$ 排序和 $O(n)$ 前缀和后，全部 downside 行可以在 $O(n)$
+个查询内完成评估，无需逐条重新扫描 $O(n^2)$ 个 pair 非零元。
 
 该原语当前用于完整 row 检查、结构化 slack 评估和后续投影研究。它只加速
 row evaluation，不自动提供带 correction 的欧氏投影；要把两者连接起来，
@@ -591,10 +747,10 @@ halfspace 的 $g_j,h_j,\|g_j\|^2$。sidecar 元数据进一步记录：
 \texttt{halfspace\_kernel\_launches} 写入 profiling 记录，
 确保每轮使用的投影集能够被核对。
 
-这里必须把该接口的作用范围写准确：当前 CUDA 端只把 row plan 用于
-\textbf{校验与归属}——核对 plan 的 \texttt{row\_count} 与导出 halfspace
+这里必须把该接口的作用范围写准确。当前 CUDA 端只把 row plan 用于
+\textbf{校验与归属}，核对 plan 的 \texttt{row\_count} 与导出 halfspace
 数一致，并据此为每个导出行恢复 canonical row group（用于 profiling 的
-阶段归因）。它\textbf{不是}一个已被 CUDA 执行的调度计划：投影仍然是
+阶段归因）。该接口尚未成为 CUDA 执行计划：投影仍然是
 逐行循环，plan 里的 \texttt{max\_rows\_per\_batch} 目前只是被读取和打印，
 不驱动任何 row-batch 或 persistent 执行。把 row plan 理解为“执行计划”
 会高估当前实现的完成度，因此本文只声称它是可校验的接口元数据。
@@ -659,7 +815,7 @@ downside 集的 correction 更新。该实现当前是 $O(n^2)$ CPU 数学参考
 splitting 候选，不属于本文当前的 CUDA 性能贡献。
 
 该参考的作用是验证：如果未来把 lifted $q$ row 改写为直接在权重空间上投影，
-必须覆盖哪些边界状态，而不是把所有 pair 项当成独立线性不等式。它也是
+必须覆盖所有 pair 项作为独立线性不等式的边界状态。它也是
 persistent path 在数学上与 Jacobi/POCS 区分开来的对照基准。
 
 \section{正确性与不变量}
@@ -678,7 +834,7 @@ rows 的松弛可行集，必然有 $C\subseteq C_k$。
         可行解；若达到上限仍有违反行，则运行拒绝结果。
 \end{itemize}
 
-因此，约束生成的正确性结论是条件性的、可审计的：它不声称所有实例都能在
+约束生成的正确性结论是条件性的、可审计的：它不声称所有实例都能在
 固定轮数内删去多数行，也不把 \texttt{inactive} 当作无需 correction 的
 证明。
 
@@ -712,55 +868,33 @@ persistent sweep 只改变执行边界，不改变以下不变量：
 Jacobi、POCS、采样 projection 或修正 row 跳过策略，必须新增算法标识和
 独立误差审计，不能沿用本文的 exact persistent 结论。
 
-\section{数值实验}
+\section{改进结果与对比}
 
-本章报告在单台 GPU 服务器上完成的数值实验。所有表格中的时间均为单次
-运行实测值，其可分辨精度在 \ref{sec:metrics} 节说明；本文只报告确定性
-的 launch 与 replay 计数，不将其解释为效率收益。每次运行使用的代码版本、
-命令、结果哈希和审计报告记录在仓库的 \texttt{REPRODUCIBILITY.md} 中。
+本章只使用提交 \texttt{16b9de2} 的六个正式 run。所有表格中的时间都标明
+有效运行数；确定性 launch/replay 计数与 wall-clock 时间分开解释。完整
+命令、二进制哈希、run id 和字段映射见仓库的 \texttt{REPRODUCIBILITY.md}。
 
 \subsection{实验环境与实现配置}
 \label{sec:env}
 
-实验在 Linux 服务器上完成，硬件为 NVIDIA GeForce RTX 4090（24\,GB 显存，
-计算能力 8.9），主机为多用户共享的计算节点。软件栈为 CUDA 12.2.91、
-MOSEK 11.2.4 与 Python 3.10.21\footnote{完整的编译选项、二进制哈希与运行
-环境记录在仓库的 \texttt{REPRODUCIBILITY.md} 中；正文只报告求解结论所
-必需的版本信息。}。CUDA 求解器分别以单精度（GPU 变体）和双精度
-（double 变体）编译，本章全部结果取自双精度变体；线性系统由 GPU 上的
-预条件共轭梯度法求解，终止准则为原始/对偶残差与可行性的组合判据。
-参考解由 MOSEK 在同一实例上求解得到，用于计算相对目标 gap。
+实验在 Ubuntu 20.04.6 LTS 的多用户共享计算节点上完成。硬件为 8 张
+NVIDIA GeForce RTX 4090，单卡 24,564 MiB，计算能力 8.9；测试绑定一张
+可见 GPU。软件栈为 Linux 5.15.0-139、CUDA 12.2.91、驱动 535.183.01、
+MOSEK 11.2.4、Python 3.10.21、NumPy 1.26.4、SciPy 1.15.3 和
+CMake 3.29.0。CUDA 求解器分别以单精度（GPU 变体）和双精度
+（double 变体）编译，本章全部结果取自双精度变体。参考解由 MOSEK 在
+完全相同的 lifted QP 上求解，用于重算原目标值和相对 gap。
 
 \subsection{测试实例与数据生成协议}
 \label{sec:instances}
 
-测试实例的收益数据由 Fama--French 五因子模型合成，生成脚本为仓库中的
-\texttt{portfolio/utils/gen\_ff1000.py}。该脚本读取 Kenneth French
-Data Library 的月度五因子文件 \cite{french2024}，取其中最近 240 个月
-作为采样窗口，并以 \texttt{numpy.random.seed(42)} 抽样 1000 个资产的
-因子暴露、特质波动率与线性收益系数，逐资产合成月度收益。求解器侧不
-直接使用样本协方差，而是按 \texttt{build\_full5} 的文档化约定取对角
-风险矩阵 $A_i=\mathrm{var}(r_i)\,I$，即只保留每个资产的收益方差。
-
-本章使用三类实例，参数汇总于表~\ref{tab:instances}。所有实例均由
-\texttt{sol\_constraints.pdf} 的五类约束构造，不做模型替换。
-
-\begin{table}[t]
-\centering
-\small
-\begin{tabular}{@{}lrrrr@{}}
-\toprule
-用途 & $n$ & $N$ & 全局权重上界 & 说明 \\
-\midrule
-结构化行执行对照 & 1000 & 1 & $0.80$ & 单期，配对比较两种 halfspace 执行方式 \\
-多期一致性 & 100 & 1, 3 & $0.90$ / $2.70$ & 上界按 $B_N=NB$ 缩放 \\
-binding 约束生成 & 20 & 1, 3 & $16.0$ / $48.0$ & MOSEK 扫描选出的 cut-required 实例 \\
-\bottomrule
-\end{tabular}
-\caption{测试实例参数。$n$ 为资产数，$N$ 为时期数；$N=3$ 时全局权重与
-预算按时期数缩放，避免与逐资产累计权重约束冲突。}
-\label{tab:instances}
-\end{table}
+测试实例采用第 4 节表~\ref{tab:instances} 的固定协议。主实例、多期实例和
+binding 实例共享同一五约束构造器，仅改变 $n,N$、预算和 seed。FF5 数据
+取最后 240 个月，1000 资产收益由局部 \texttt{RandomState(42)} 生成；
+生成器不再修改 NumPy 全局 RNG。规范化 SHA256 分别为
+\texttt{53585f14...db4be} 与 \texttt{e9c7e072...f1630}，完整值见复现附录。
+主实例风险矩阵取 $A_i=\max(\mathrm{var}(r_i),10^{-12})I$，非对角正定
+敏感性测试另在 $n=20/100$、$N=3$ 上通过。
 
 \subsection{评价指标与测量协议}
 \label{sec:metrics}
@@ -778,12 +912,10 @@ binding 约束生成 & 20 & 1, 3 & $16.0$ / $48.0$ & MOSEK 扫描选出的 cut-r
         停止原因。
 \end{itemize}
 
-求解时间在本实验条件下只能给出有限精度。同一实例在不同批次之间的
-solver 进程时间波动可达 $10\%$ 以上；此外计算节点为多用户共享节点，
-同一批次内与本次改动无关的量（MOSEK 参考解时间、问题导出时间）也会
-同向变化。因此本文不把求解时间差异或 kernel launch 次数解释为效率收益。
-当前实验只报告与执行布局对应且可检查的 launch/replay 计数和数值一致性；
-若需要效率结论，必须使用相同负载条件下交替重复的受控 A/B 计时。
+求解时间受共享节点负载影响。主实例的 MOSEK 与改进 cuOSQP 各运行 10 次，
+报告均值和 95\% CI；persistent 与 Graph 消融各只有一个同批次对照，
+因此只报告本次观测时间，不把单批次差异外推为稳定加速。若需要效率结论，
+必须使用相同负载条件下交替重复的受控 A/B 计时。
 
 为区分“执行布局改变”与“近似投影”，每条执行路径都附带一项可检查的
 不变量：逐行路径的 launch 次数应等于 $\text{sweeps}\times\texttt{nh\_used}$，
@@ -791,81 +923,120 @@ persistent 路径应等于 $\text{sweeps}$，CUDA Graph 路径的 replay 次数�
 每个 replay 覆盖的 sweep 数应等于 $\text{sweeps}$。表~\ref{tab:persistent}
 与表~\ref{tab:graph} 中报告的计数均满足对应不变量。
 
+\subsection{主实例三方法对比}
+\label{sec:main-comparison}
+
+小规模 conformance 在 $n=5/10/20$、$N=1/3$ 上全部完成；最接近正式门限的
+$n=20,N=3$ 点最大 violation 为 $8.190\times10^{-6}$，相对 gap 为
+$3.719\times10^{-6}$，用于验证变量布局和约束行，不用于性能结论。主实例
+$n=1000,N=1$ 的三方法结果见表~\ref{tab:main-comparison}。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+方法 & 状态 & 有效/请求 & 时间 (s) & 相对 gap & 最大 violation \\
+\midrule
+MOSEK & optimal & 10/10 & $43.238615$ & 0 & $6.301\times10^{-15}$ \\
+原始 cuOSQP & max\_iter & 0/1 & $131.6163$ & $5.849\times10^{3}$ & $1.158\times10^{4}$ \\
+改进 cuOSQP & converged & 10/10 & $2.145654$ & $7.511\times10^{-9}$ & $2.287\times10^{-14}$ \\
+\bottomrule
+\end{tabular}
+\caption{$n=1000,N=1$ 主实例的三方法对比。原始 cuOSQP 没有通过精度门禁；
+改进 cuOSQP 的时间为 10 次均值，MOSEK 的 95\% CI 为
+$[42.857233,43.619997]$，改进方法为 $[2.139969,2.151339]$。}
+\label{tab:main-comparison}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{figures/fig_main_comparison}
+\caption{主实例的求解时间与可行性。左图使用对数时间轴；原始 cuOSQP 的柱
+标有“无效”，其时间只表示达到迭代上限前的过程。右图为原始模型最大约束
+违反量，虚线为 $10^{-5}$ 验收门限。}
+\label{fig:main-comparison}
+\end{figure}
+
+改进 cuOSQP 的原目标值为 $-0.6999959413$，MOSEK 为 $-0.6999959360$；
+两者的差落在报告精度内。10 次运行时间比在同一批次的上下界为
+$19.9$--$20.4$，中心值为 $20.15$。该比值说明在本实例、本套 double
+二进制和本批次条件下，改进路径比 MOSEK 参考求解快约一个数量级；由于
+两者没有交替执行，且共享节点负载未受控，本文不把它写成跨环境保证。
+原始 cuOSQP 的 131.62 s 不参与时间比：它没有求出有效解。
+
 \subsection{结构化行执行的 launch 次数对照}
 \label{sec:launch}
 
 表~\ref{tab:persistent} 给出 $n=1000$、$N=1$ 实例上逐行投影与 persistent
 sweep 的对照，图~\ref{fig:launch} 给出同一数据的图形表示。
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \small
 \begin{tabular}{@{}lrr@{}}
 \toprule
 指标 & 逐行 launch & persistent sweep \\
 \midrule
-halfspace kernel launches & 50\,400 & 12\,600 \\
-launches / sweeps & 4 & 1 \\
-solver 进程时间 (s) & 30.035 & 26.146 \\
-求解器 wall time（profiling, s） & 26.234 & 25.519 \\
-目标值 & $-0.70000926299393$ & $-0.70000926299394$ \\
-相对 MOSEK gap & $1.33270\times10^{-5}$ & $1.33270\times10^{-5}$ \\
-最大违反量 & $2.66434\times10^{-8}$ & $2.66434\times10^{-8}$ \\
-导出的 downside 行数 & 0 & 0 \\
-容差内 near-active downside 行数 & 1000 & 1000 \\
-违反的 downside 行数 & 0 & 0 \\
+两轮 sweep 总数 & 660 & 660 \\
+halfspace kernel launches & 302\,640 & 660 \\
+launches / sweeps & 458.545 & 1 \\
+solver 进程时间 (s) & 3.789806 & 3.611897 \\
+sweep stream 时间 (s) & 2.827 & 2.664 \\
+原目标值 & $-0.6999959413$ & $-0.6999959413$ \\
+相对 MOSEK gap & $5.258\times10^{-9}$ & $5.258\times10^{-9}$ \\
+最大违反量 & $1.421\times10^{-14}$ & $1.421\times10^{-14}$ \\
+最终加入 downside 行数 & 1000 & 1000 \\
+最终违反 downside 行数 & 0 & 0 \\
 \bottomrule
 \end{tabular}
 \caption{$n=1000$、$N=1$ 实例上两种 halfspace 执行方式的对照。两种方式的
-目标值、gap、最大违反量与 sweep 数在浮点精度内一致，说明 persistent
-改动改变的是执行布局而非投影语义。}
+两轮目标值、gap、最大违反量与 sweep 数一致，说明 persistent 改动改变的
+是执行布局而非投影语义。}
 \label{tab:persistent}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/fig_launch_count}
 \caption{host 侧启动 / 重放调用次数。左侧为线性坐标，右侧为对数坐标：
-逐行 launch 为 $50\,400$ 次 kernel launch，persistent sweep 为
-$12\,600$ 次 kernel launch，CUDA Graph 重放为 $1\,260$ 次调用。第三根
-柱计数的是 replay，每个 replay 内部仍包含 $10$ 个 sweep 的 halfspace
-节点，因此它不代表 halfspace kernel 数量下降 $40\times$。}
+两轮中逐行路径为 $302\,640$ 次 halfspace kernel launch，persistent
+路径为 $660$ 次 block launch，CUDA Graph 为 $66$ 次 replay。第三根柱
+计数的是 replay，图内仍执行 $302\,640$ 个 halfspace 节点。}
 \label{fig:launch}
 \end{figure}
 
-三点需要同时说明。第一，launch 不变量成立：逐行路径为
-$12\,600\times4=50\,400$ 次，persistent 路径为 $12\,600$ 次，两者都符合
-各自路径的定义，说明两侧确实运行了不同的实现，而不是环境变量回退。
-第二，两条路径的目标值、相对 gap 与最大违反量在浮点精度内一致，说明
-persistent sweep 没有用近似投影替换顺序 Dykstra 更新。第三，本实例的
-求解时间在两条路径间没有可分辨差异，与 \ref{sec:metrics} 节给出的测量
-精度一致；该实例的成本并非由 launch 次数主导，原因见下节。
+三点需要同时说明。第一，launch 不变量成立：round 0 从
+$1\,440$ 次降到 $360$ 次，round 1 从 $301\,200$ 次降到 $300$ 次，合计
+$302\,640$ 次对 $660$ 次。第二，两条路径的目标值、gap 与 violation
+在浮点精度内一致，persistent sweep 没有用近似投影替换顺序 Dykstra。
+第三，solver-process 时间分别为 $3.789806$ s 和 $3.611897$ s，本批次
+观测比值为 $1.049$；单个同批次对照不足以声明稳定加速。
 
 \subsection{阶段时间分解}
 \label{sec:phases}
 
-图~\ref{fig:phase} 给出同一实例的阶段时间分解。逐行路径中，pair-$L^1$
-预算行耗时 $15.50$ s、可行性检查 $7.69$ s，两者合计占 sweep stream 时间
-的绝大部分；其余阶段（等值约束、盒投影、路径 $L^1$、downside 行、
-非负投影）都在 $2$ s 以内。persistent 路径把上述逐行阶段合并为整段
-sweep 计时，其总时间为 $15.46$ s，与逐行路径的对应项
-$15.50+0.10+0.20=15.80$ s 相当，而其余阶段时间不变。
+图~\ref{fig:phase} 给出同一实例两轮的阶段时间累计。逐行路径中，
+pair-L1 预算行耗时 $0.69$ s，downside 行 $1.65$ s，可行性检查
+$0.39$ s；persistent 路径把逐行 halfspace 工作合并为一个
+$2.18$ s 的 sweep 计时桶。两条路径的等式、盒投影、非负投影和检查
+时间接近，说明变化集中在 halfspace 执行边界。
 
-\begin{figure}[t]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/fig_phase_time}
 \caption{$n=1000$、$N=1$ 实例的阶段时间分解。两种执行方式把同一份工作
-计入不同的计时器：逐行路径把 halfspace 工作拆进路径 $L^1$、pair $L^1$
+计入不同的计时器：逐行路径把 halfspace 工作拆进路径 L1、pair L1
 与 downside 行三个桶，persistent 路径用一个整段 sweep 桶取代它们。
-图例中的总数分别为 $25.92$ s 与 $25.33$ s，两者在测量噪声内一致。}
+图例中的总数分别为 $2.83$ s 与 $2.66$ s；这是单批次观测，不作稳定
+时间收益结论。}
 \label{fig:phase}
 \end{figure}
 
-该分解解释了为什么减少 launch 次数没有转化为时间收益：本实例的
-sweep stream 时间为 $25.92$ s 与 $25.37$ s，其中单个长 pair 行就占用
-$15.50$ s。合并 launch 边界只消除了主机侧的启动开销，而该实例的时间
-集中在长行的非零元扫描上。因此下一阶段的优化目标应是结构化长行的
-并行化或权重空间投影，而不是继续合并 launch。
+该分解说明 launch 合并不能单独支配总时间。sweep stream 为 $2.827$ s
+与 $2.664$ s，profile solver wall 为 $3.060$ s 与 $2.899$ s；剩余时间
+来自等式、检查等阶段。pair 长行和 downside 聚合仍是主要工作，host
+调用数不能代表这部分成本。
 
 \subsection{约束生成：真正 binding 的实例}
 \label{sec:binding}
@@ -876,7 +1047,7 @@ $n=1000$ 实例上 downside 行在容差内没有违反（表~\ref{tab:persisten
 即去掉 downside 行会改变最优解；表~\ref{tab:binding} 给出选中实例的
 逐轮结果。
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \small
 \begin{tabular}{@{}lrr@{}}
@@ -886,14 +1057,16 @@ $n=1000$ 实例上 downside 行在容差内没有违反（表~\ref{tab:persisten
 完整 halfspaces & 24 & 148 \\
 第 0 轮导出 halfspaces & 4 & 88 \\
 第 0 轮新增 downside 行 & 8 & 24 \\
+第 0 轮 solver 时间 (s) & 7.510 & 46.238 \\
 第 1 轮导出 halfspaces & 12 & 112 \\
+第 1 轮 solver 时间 (s) & 2.893 & 14.462 \\
 第 1 轮违反行数 & 0 & 0 \\
 最终新增 downside 行数 & 8 & 24 \\
-solver 进程时间 (s) & 31.072 & 84.319 \\
+两轮 solver 进程时间 (s) & 10.403 & 60.700 \\
 MOSEK 目标值 & $-1.174697684$ & $-3.524093055$ \\
-目标值 & $-1.174698527$ & $-3.524095580$ \\
-相对 gap & $7.1688\times10^{-7}$ & $7.1655\times10^{-7}$ \\
-最大违反量 & $3.06021\times10^{-8}$ & $3.06021\times10^{-8}$ \\
+目标值 & $-1.174698484$ & $-3.524095453$ \\
+相对 gap & $6.808\times10^{-7}$ & $6.805\times10^{-7}$ \\
+最大违反量 & $3.015\times10^{-8}$ & $3.015\times10^{-8}$ \\
 \bottomrule
 \end{tabular}
 \caption{$n=20$ 的 cut-required 实例上的逐轮约束生成结果。cut fraction
@@ -909,7 +1082,7 @@ $8$ / $24$ 条违反的 downside 行；把这些行加入 active set 后重解�
 的实例上完成了“完整检查 $\to$ 加入行 $\to$ 重解 $\to$ 无新违反”的闭环，
 而不再只是 inactive 行被跳过的退化情形。
 
-\begin{figure}[t]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/fig_binding_rounds}
 \caption{约束生成在两个 cut-required 实例上的逐轮进展。柱高为导出的
@@ -918,19 +1091,18 @@ halfspaces，深色为基础行、斜线部分为累计加入的 downside 行；
 \label{fig:binding}
 \end{figure}
 
-该实验同时确定了一个数值实现约束：求解器内部可行性容差必须严格小于
-验收门限，否则 $1.02\times10^{-7}$ 对 $1\times10^{-7}$ 这类边界舍入会
-同时出现在“求解器已收敛”和“验收未通过”两侧。当前实现把内部容差设为
-$3\times10^{-8}$、验收门限保持 $1\times10^{-7}$，并把最终成功标志与
-进程退出码绑定到验收结果，因此该边界不再被静默接受。表中 $N=1$ 与
-$N=3$ 的最大违反量均为 $3.06\times10^{-8}$，约为验收门限的 $31\%$。
+该实验也确定了数值门禁：内部可行性容差必须严格小于验收门限，否则边界
+舍入会同时出现在“solver 已收敛”和“验收未通过”两侧。binding 路径使用
+$3\times10^{-8}$ 内部容差和 $1\times10^{-7}$ 验收门限，并把最终成功标志
+与进程退出码绑定。表中 $N=1$ 与 $N=3$ 的最大违反量均为
+$3.015\times10^{-8}$，约为验收门限的 30\%。
 
 \subsection{多期模型一致性}
 \label{sec:multiperiod}
 
 表~\ref{tab:multiperiod} 给出 $n=100$ 实例在 $N=1$ 与 $N=3$ 下的结果。
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \small
 \begin{tabular}{@{}lrr@{}}
@@ -938,26 +1110,26 @@ $N=3$ 的最大违反量均为 $3.06\times10^{-8}$，约为验收门限的 $31\%
 指标 & $N=1$ & $N=3$ \\
 \midrule
 导出 halfspaces / 完整 halfspaces & 4 / 104 & 408 / 708 \\
-solver 进程时间 (s) & 0.529 & 3.083 \\
-目标值 & $-0.849949503909$ & $-2.549848511726$ \\
+solver 进程时间 (s) & 0.280229 & 0.408036 \\
+目标值 & $-0.849949388878$ & $-2.549848162778$ \\
 MOSEK 目标值 & $-0.849949389233$ & $-2.549848282961$ \\
-相对 gap & $1.1468\times10^{-7}$ & $8.9717\times10^{-8}$ \\
-最大违反量 & $2.30044\times10^{-9}$ & $2.30044\times10^{-9}$ \\
+相对 gap & $3.548\times10^{-10}$ & $4.713\times10^{-8}$ \\
+最大违反量 & $1.443\times10^{-15}$ & 0 \\
 新增 downside 行数 & 0 & 0 \\
 容差内 near-active downside 行数 & 0 & 0 \\
 \bottomrule
 \end{tabular}
 \caption{$n=100$ 实例在单期与三期模型下的结果。两档都通过统一的精度
-门禁，但都不需要导出 downside 行，因此本表支持的是多期模型与运行链路
-的一致性，而不是 binding downside 的性能。}
+门禁，但都不需要导出 downside 行。本表支持多期模型与运行链路的一致性，
+binding downside 性能不在该实验范围内。}
 \label{tab:multiperiod}
 \end{table}
 
 三点说明。第一，$N=3$ 的全局权重上界按 $B_N=NB$ 缩放为 $2.7$，避免与
-逐资产累计权重约束发生人为冲突。第二，$N=3$ 的问题规模与求解时间都显著
-增加，但该实验只有单个随机种子、两个时期档，不能据此推断多期速度或
-经济收益。第三，两档的新增 downside 行数均为 $0$，因此本实验验证的是
-多期模型与运行链路的一致性，而不是 binding downside 的求解性能。
+逐资产累计权重约束发生人为冲突。第二，求解时间从 $0.280229$ s 增至
+$0.408036$ s，但该实验只有单个随机种子和两个时期档，不能据此推断多期
+速度或经济收益。第三，两档的新增 downside 行数均为 $0$；本实验验证
+多期模型与运行链路的一致性，binding downside 性能不在其范围内。
 
 \subsection{CUDA Graph 重放}
 \label{sec:graph}
@@ -966,51 +1138,51 @@ MOSEK 目标值 & $-0.849949389233$ & $-2.549848282961$ \\
 捕获为 CUDA Graph 并重放的第二条执行路径。表~\ref{tab:graph} 给出同一
 实例上的对照。
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \small
 \begin{tabular}{@{}lrr@{}}
 \toprule
 指标 & 逐行 launch & CUDA Graph 重放 \\
 \midrule
-host 侧启动 / replay 调用次数 & 50\,400 & 1\,260 \\
-图内 halfspace 节点数 & 50\,400 & 50\,400 \\
+host 侧启动 / replay 调用次数 & 302\,640 & 66 \\
+图内 halfspace 节点数 & 302\,640 & 302\,640 \\
 每个 replay 覆盖的 sweep 数 & -- & 10 \\
-solver 进程时间 (s) & 26.023 & 31.262 \\
-求解器 wall time（profiling, s） & 25.672 & 29.146 \\
-目标值 & $-0.70000926299394$ & $-0.70000926299394$ \\
-相对 MOSEK gap & $1.33270\times10^{-5}$ & $1.33270\times10^{-5}$ \\
-最大违反量 & $2.66434\times10^{-8}$ & $2.66434\times10^{-8}$ \\
+solver 进程时间 (s) & 4.851121 & 3.569506 \\
+求解器 wall time（profiling, s） & 4.252 & 2.869 \\
+原目标值 & $-0.6999959413$ & $-0.6999959413$ \\
+相对 MOSEK gap & $5.258\times10^{-9}$ & $5.258\times10^{-9}$ \\
+最大违反量 & $1.421\times10^{-14}$ & $1.421\times10^{-14}$ \\
 \bottomrule
 \end{tabular}
 \caption{$n=1000$、$N=1$ 实例上逐行 launch 与 CUDA Graph 重放的对照。
-$1\,260$ 个 replay 各覆盖 $10$ 个 sweep，对应 $12\,600$ 个 sweep，
+$66$ 个 replay 各覆盖 $10$ 个 sweep，对应 $660$ 个 sweep，
 与逐行路径的 sweep 数一致。}
 \label{tab:graph}
 \end{table}
 
-CUDA Graph 把 host 侧的启动调用从 $50\,400$ 次 kernel launch 合并为
-$1\,260$ 次 graph replay，但图内仍然包含同样数量的 halfspace 节点，
-减少的是 CPU 侧提交开销而不是计算量，求解时间同样没有可分辨差异。
-这与 persistent sweep 的结果一致：在该实例上启动次数不是主导成本，
-长 pair 行与每轮可行性检查仍占主要时间。因此本文把 persistent sweep
-与 CUDA Graph 都报告为“执行布局改变被正确实现、但未观察到运行时间
-收益”，而不是选择性报告两者中更快的一次。
+CUDA Graph 把 host 侧调用从 $302\,640$ 次合并为 $66$ 次 replay，但图内
+仍包含 $302\,640$ 个 halfspace 节点。该批次 solver-process 时间为
+$4.851121$ s 与 $3.569506$ s，Graph 路径较低；由于只有一组同批次对照，
+且节点负载没有受控，本文不把该差值写成稳定加速。目标值、gap 和 violation
+一致，说明图捕获没有改变投影语义。
 
 \subsection{主要结果}
 \label{sec:findings}
 
 \begin{enumerate}[leftmargin=2em]
   \item 完整五约束模型、行元数据、约束生成、persistent sweep 与 CUDA Graph
-        已经形成一致的运行链路：四个实验批次共享同一代码版本与实例参数，
-        数值结果在浮点精度内一致；
+        形成一致运行链路：六个正式 run 共享同一提交与实例协议，并通过
+        manifest、严格 verifier 和跨批次 audit；
+  \item 原始 cuOSQP 在主实例上达到 20,000 次迭代上限，有效运行 0/1，
+        violation 为 $1.158\times10^4$；改进 cuOSQP 的 10 次运行全部收敛，
+        violation $2.287\times10^{-14}$，gap $7.511\times10^{-9}$；
   \item 在 cut-required 实例上，约束生成完成了“发现违反 $\to$ 加入
         downside 行 $\to$ 重解 $\to$ 违反归零”的闭环，第 1 轮的违反行数
         由 $8$ / $24$ 降为 $0$；
-  \item persistent sweep 把 halfspace kernel launch 次数降低 $4\times$；
-        CUDA Graph 把 host 侧启动调用降低 $40\times$，但图内 halfspace
-        节点数不变；两者在本实验的测量精度内都未观察到求解时间差异，
-        该实例的主要成本是长 pair 行；
+  \item 两轮累计的 halfspace launch 从 $302\,640$ 降到 $660$；CUDA Graph
+        把 host 侧调用降到 $66$ 次 replay，图内节点数仍为 $302\,640$。
+        单批次时间有差异，但不足以声明稳定 wall-clock 加速；
   \item 多期 $N=3$ 与单期 $N=1$ 都通过统一精度门禁，但两档都不需要导出
         downside 行，因此该实验只支持模型与运行链路的一致性。
 \end{enumerate}
@@ -1022,14 +1194,12 @@ $1\,260$ 次 graph replay，但图内仍然包含同样数量的 halfspace 节�
         问题的加速结论；
   \item 当前 persistent 与 CUDA Graph 都是单 GPU 执行方式改变，
         不是多 GPU 并行化；
-  \item $n=1000$ 的 halfspace kernel launch 下降 $4\times$，host 侧
-        graph 启动调用下降 $40\times$（图内节点数不变），但在本实验条件
-        下没有观察到可分辨的求解时间差异：求解时间在批次之间的波动可达
-        $10\%$ 以上，远大于两种执行方式之间的差异。因此本文不声明运行时
-        加速，也不把该量级的差异解释为收益或退化；
-  \item $n=1000$ 主实验的 \texttt{included\_downside=0}，未覆盖
-        binding downside；binding 实验补上了这一点，但规模仅为
-        $n=20$、单个随机种子，不能据此推断大规模 binding 实例的性能；
+  \item 两轮累计的 halfspace launch 从 $302\,640$ 降到 $660$，Graph
+        replay 为 $66$ 次且图内仍有 $302\,640$ 个节点；这些计数可复现，
+        但同批次时间只有一次 A/B，没有交替重复，不能外推为稳定加速；
+  \item 主对比的 structured cuOSQP 求解 1,004 条完整 halfspace，不覆盖
+        binding downside 的运行时行为；binding 实验补上了这一闭环，但规模
+        仅为 $n=20$、单个随机种子，不能据此推断大规模 binding 性能；
   \item 权重空间 downside 投影仍是 CPU 参考，尚未形成可竞争的 CUDA
         实现；
   \item Fama--French 校准数据上的实验不能表述为真实交易表现；
@@ -1038,10 +1208,10 @@ $1\,260$ 次 graph replay，但图内仍然包含同样数量的 halfspace 节�
         下降直接等同于运行时加速。
 \end{itemize}
 
-此外，当前方法的主要可证伪问题是：
+当前方法的主要可证伪问题是：
 \begin{enumerate}[leftmargin=2em]
   \item persistent sweep 与 CUDA Graph 是否在真实 binding 的大规模实例上
-        减少实际运行时间，而不是只减少 launch 次数；
+        减少实际运行时间，并区分仅减少 launch 次数的情况；
   \item constraint generation 在更大规模上的 active row 比例与求解时间；
         当前 $n=20$ 结果中新增 downside 行占全部 downside 行的
         $8/20$ 与 $24/60$，即 cut fraction 均为 $0.4$；
@@ -1055,18 +1225,23 @@ $1\,260$ 次 graph replay，但图内仍然包含同样数量的 halfspace 节�
 本文面向 \texttt{sol\_constraints.pdf} 的完整投资组合 QP，保留了 cuOSQP
 的稀疏 ADMM 基础和原始五约束语义，并建立了从 Python 模型、FUL8 二进制、
 行元数据、二进制 row plan、CUDA profiling 到运行审计结果的可复现链。
-约束生成与行元数据使每一轮 active rows 与原始行之间的映射可追踪；
-persistent halfspace sweep 在单个 block 中保持原行顺序与 correction
-语义，并把 $n=1000$ 实例的 halfspace launch 次数从 $50\,400$ 降到
-$12\,600$。
+关键修复是每次耦合 halfspace 投影后同步 $s^\pm,q^\pm$ 的非负分解。
+修复前共享 slack 被裁剪为零，使 equality residual 在主实例 round 0
+固定为 $2.0\times10^{-4}$；修复后 round 1 的最大 violation 为
+$1.421\times10^{-14}$。
 
-数值结果显示，$n=1000$ 实例的主导阶段仍是 pair-$L^1$ 长行：该行单独
-占用 $15.50$ s，而整段 sweep stream 为 $25.92$ s。persistent sweep 把
-halfspace kernel launch 数降到 $12\,600$；CUDA Graph 把 host 侧启动
-调用降到 $1\,260$ 次 replay，图内 halfspace 节点数不变。三条路径的
-目标值、相对 gap 与最大违反量完全一致。但求解时间在本实验条件下没有
-可分辨差异，因此本文的结论是“launch 合并与图重放都实现正确，但未
-转化为可测的运行时间收益”，而不是声称加速。
+原始 cuOSQP 在主实例上有效运行 0/1，20,000 次迭代后 violation 为
+$1.158\times10^4$、相对 gap 为 $5.849\times10^3$。改进 cuOSQP 的 10 次
+运行全部收敛，均值 $2.145654$ s，violation $2.287\times10^{-14}$，
+相对 gap $7.511\times10^{-9}$。同一批次 MOSEK 的 10 次均值为
+$43.238615$ s，观测时间比中心值 $20.15$；该比值有正式 manifest 支撑，
+但计时未做交替 A/B，因此只适用于当前共享节点批次。
+
+两轮约束生成中，halfspace launch 从 $302\,640$ 降到 $660$；CUDA Graph
+把 host 侧调用降到 $66$ 次 replay，图内节点数仍为 $302\,640$。三种执行
+路径的原目标值、gap 与 violation 一致，说明执行布局改动保持了投影语义。
+本批次 solver-process 时间为 sequential $3.789806$ s、persistent
+$3.611897$ s、Graph $3.569506$ s，仍需受控重复实验才能形成稳定时间结论。
 
 约束生成方面，$n=20$ 的 cut-required 实例完成了“完整检查 $\to$ 加入
 downside 行 $\to$ 重解 $\to$ 违反归零”的闭环：第 0 轮发现 $8$ / $24$
@@ -1075,10 +1250,11 @@ downside 行 $\to$ 重解 $\to$ 违反归零”的闭环：第 0 轮发现 $8$ /
 只支持多期模型与运行链路的一致性。
 
 合理的成果定位是\emph{完整模型 conformance、可审计的结构化执行、
-binding 约束生成与负结果分析}，而不是通用 dense-structured QP 加速器。
-下一阶段应研究结构化长行的并行化或权重空间投影，并在更大规模的
-binding 实例上重新检验 persistent sweep 与 CUDA Graph 的时间边界——
-这需要能控制节点负载的受控计时环境。
+binding 约束生成、可复现的求解器对比与负结果分析}，不是通用
+dense-structured QP 加速器。未来工作包括：在更大 binding 实例上验证
+约束生成；把 pair/downside 长行投影迁移到权重空间 GPU kernel；支持
+$v\neq u$ 的独立 slack；使用交替重复和节点负载记录给出稳定的时间 CI；
+并完成真实交易约束下的经济回测。
 
 \begin{thebibliography}{13}
 
@@ -1192,6 +1368,12 @@ K. R. French.
 \newblock Data library: Fama/French 5 factors (2x3).
 \newblock Dartmouth College, 2024.
 \newblock \url{https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html}
+
+\bibitem{mosek}
+MOSEK ApS.
+\newblock MOSEK Optimizer API for Python.
+\newblock Version 11.2, 2026.
+\newblock \url{https://docs.mosek.com/latest/pythonapi/index.html}
 
 \end{thebibliography}
 
