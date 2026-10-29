@@ -214,6 +214,30 @@ class ProfilingTests(unittest.TestCase):
             ],
         )
 
+    def test_launch_invariants_require_positive_counts(self):
+        self.assertEqual(
+            launch_replay_invariant_errors(
+                {
+                    "sweeps": 10,
+                    "halfspace_kernel_launches": 10,
+                },
+                mode="persistent",
+                nh_used=0,
+            ),
+            ["nh_used: must be positive, got 0"],
+        )
+        self.assertEqual(
+            launch_replay_invariant_errors(
+                {
+                    "graph_replays": 1,
+                    "graph_chunk_sweeps": 0,
+                    "sweeps": 10,
+                },
+                mode="graph",
+            ),
+            ["graph_chunk_sweeps: must be positive, got 0"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

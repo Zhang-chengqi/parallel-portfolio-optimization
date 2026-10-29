@@ -206,6 +206,8 @@ def launch_replay_invariant_errors(
             return ["nh_used: missing"]
         launches = int(launches)
         nh_used = int(nh_used)
+        if nh_used <= 0:
+            return [f"nh_used: must be positive, got {nh_used}"]
         expected = sweeps * nh_used
         if launches != expected:
             return [
@@ -219,6 +221,13 @@ def launch_replay_invariant_errors(
         launches = metrics.get("halfspace_kernel_launches")
         if launches is None:
             return ["halfspace_kernel_launches: missing"]
+        if nh_used is None:
+            nh_used = metrics.get("nh_used")
+        if nh_used is None:
+            return ["nh_used: missing"]
+        nh_used = int(nh_used)
+        if nh_used <= 0:
+            return [f"nh_used: must be positive, got {nh_used}"]
         launches = int(launches)
         if launches != sweeps:
             return [
@@ -242,6 +251,10 @@ def launch_replay_invariant_errors(
             return [f"{key}: missing" for key in missing]
         replays = int(replays)
         chunk_sweeps = int(chunk_sweeps)
+        if chunk_sweeps <= 0:
+            return [
+                f"graph_chunk_sweeps: must be positive, got {chunk_sweeps}"
+            ]
         covered = replays * chunk_sweeps
         if covered != sweeps:
             return [

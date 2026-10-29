@@ -2,7 +2,7 @@
 
 **状态：** `in_progress`
 
-**当前阶段：** `Phase 3 / 8`
+**当前阶段：** `Phase 4 / 8`
 
 **最后更新：** 2026-10-29 16:00 Asia/Shanghai
 
@@ -16,7 +16,7 @@
 
 **最终代码提交：** 尚未冻结
 
-**当前活动任务：** Phase 3.4，审查 persistent/CUDA Graph 执行布局消融
+**当前活动任务：** Phase 4.1，固定正式 comparison CSV/JSON schema
 
 **当前阻塞：**
 
@@ -49,11 +49,11 @@
   - [x] 固定 multiperiod 和 binding 实例
   - [x] 记录 `A_i` 建模选择和敏感性实验
 
-- [ ] **Phase 3：求解器实现**
+- [x] **Phase 3：求解器实现**
   - [x] MOSEK 参考求解器
   - [x] 原始 cuOSQP 基线
   - [x] exact constraint generation 改进
-  - [ ] persistent/Graph 执行消融
+  - [x] persistent/Graph 执行消融
 
 - [ ] **Phase 4：正式实验矩阵**
   - [ ] 固定 comparison CSV/JSON schema
@@ -125,6 +125,8 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - Phase 3.3：round 0 不含 downside；仅 `slack < -active_tol` 的行进入 active set，已加入行不会重复。
 - Phase 3.3：`no_new_rows` 在剩余轮次预算内触发一次 `fallback_full`；screen/solver failure 保留真实最终停机原因，不再误写 `max_rounds`。
 - Phase 3.3 验证：constraint-generation schema、active-set、row-selection 共 `22 passed`；`compileall` 通过。
+- Phase 3.4：sequential 要求 `launches=sweeps*nh_used`，persistent 要求 `launches=sweeps`，graph 要求 `replays*chunk_sweeps=sweeps`；`nh_used` 和 chunk sweeps 必须为正。
+- Phase 3.4 验证：profiling/cluster-audit 共 `16 passed`；persistent/graph dry-run 命令通过。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
@@ -157,9 +159,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 
 ## 下一步
 
-1. 审查 sequential/persistent/Graph 的 profile 字段和 CUDA 启动逻辑。
-2. 验证 `sweeps > 0`、`nh_used > 0`、graph chunk 为正且 replay 覆盖全部 sweep。
-3. 用 dry-run 检查 persistent/graph profile 的命令和结果字段。
+1. 定义 canonical comparison CSV，禁止从 stdout 或人工表格填写数字。
+2. 校验 run id、实例参数、方法、有效运行数、CI、gap、violation 和构建哈希字段。
+3. 将 full5 summary 改为严格合并三个原始结果文件。
 
 ## 最终记录字段
 
