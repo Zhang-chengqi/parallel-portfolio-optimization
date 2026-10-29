@@ -12,6 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from portfolio.methods.profiling import launch_replay_invariant_errors
 from scripts.verify_run import verify_run
 
 
@@ -157,6 +158,28 @@ def summarize_generation(path: Path) -> list[dict[str, object]]:
             }
         )
     return records
+
+
+def generation_invariant_errors(path: Path, *, mode: str) -> list[str]:
+    """Validate launch/replay counts in every round of a generation summary."""
+    errors: list[str] = []
+    for run_index, run in enumerate(_load_json(path).get("runs", [])):
+        for round_index, round_row in enumerate(run.get("rounds", [])):
+            if not isinstance(round_row, dict):
+                continue
+            profile = round_row.get("profile") or {}
+            where = (
+                f"{path.name}:runs[{run_index}].rounds[{round_index}]"
+            )
+            errors.extend(
+                f"{where}: {error}"
+                for error in launch_replay_invariant_errors(
+                    profile,
+                    mode=mode,
+                    nh_used=round_row.get("nh_used"),
+                )
+            )
+    return errors
 
 
 def compare_sequential_persistent(
@@ -368,6 +391,36 @@ def main() -> int:
                 require_external_run_root=args.require_external_run_root,
             )
         )
+    if errors:
+        for error in errors:
+            print(error, file=sys.stderr)
+        return 1
+
+    invariant_checks = [
+        (
+            args.persistent_run
+            / "portfolio"
+            / "full5_constraint_generation_sequential.json",
+            "sequential",
+        ),
+        (
+            args.persistent_run
+            / "portfolio"
+            / "full5_constraint_generation_persistent.json",
+            "persistent",
+        ),
+    ]
+    if args.graph_run is not None:
+        invariant_checks.append(
+            (
+                args.graph_run
+                / "portfolio"
+                / "full5_constraint_generation_graph.json",
+                "graph",
+            )
+        )
+    for path, mode in invariant_checks:
+        errors.extend(generation_invariant_errors(path, mode=mode))
     if errors:
         for error in errors:
             print(error, file=sys.stderr)

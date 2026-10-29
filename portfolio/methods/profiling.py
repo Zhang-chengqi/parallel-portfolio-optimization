@@ -181,6 +181,79 @@ def screen_consistency_errors(
     return errors
 
 
+def launch_replay_invariant_errors(
+    metrics: dict[str, float | int],
+    *,
+    mode: str,
+    nh_used: int | None = None,
+) -> list[str]:
+    """Validate deterministic launch/replay counts for one execution mode."""
+    sweeps = metrics.get("sweeps")
+    if sweeps is None:
+        return ["sweeps: missing"]
+
+    sweeps = int(sweeps)
+    if sweeps <= 0:
+        return [f"sweeps: must be positive, got {sweeps}"]
+
+    if mode == "sequential":
+        launches = metrics.get("halfspace_kernel_launches")
+        if launches is None:
+            return ["halfspace_kernel_launches: missing"]
+        if nh_used is None:
+            nh_used = metrics.get("nh_used")
+        if nh_used is None:
+            return ["nh_used: missing"]
+        launches = int(launches)
+        nh_used = int(nh_used)
+        expected = sweeps * nh_used
+        if launches != expected:
+            return [
+                "halfspace_kernel_launches: "
+                f"sequential={launches} expected={expected} "
+                f"sweeps={sweeps} nh_used={nh_used}"
+            ]
+        return []
+
+    if mode == "persistent":
+        launches = metrics.get("halfspace_kernel_launches")
+        if launches is None:
+            return ["halfspace_kernel_launches: missing"]
+        launches = int(launches)
+        if launches != sweeps:
+            return [
+                "halfspace_kernel_launches: "
+                f"persistent={launches} expected={sweeps} sweeps={sweeps}"
+            ]
+        return []
+
+    if mode == "graph":
+        replays = metrics.get("graph_replays")
+        chunk_sweeps = metrics.get("graph_chunk_sweeps")
+        missing = [
+            key
+            for key, value in (
+                ("graph_replays", replays),
+                ("graph_chunk_sweeps", chunk_sweeps),
+            )
+            if value is None
+        ]
+        if missing:
+            return [f"{key}: missing" for key in missing]
+        replays = int(replays)
+        chunk_sweeps = int(chunk_sweeps)
+        covered = replays * chunk_sweeps
+        if covered != sweeps:
+            return [
+                "graph_replays: "
+                f"graph={covered} expected={sweeps} "
+                f"chunk_sweeps={chunk_sweeps} sweeps={sweeps}"
+            ]
+        return []
+
+    raise ValueError(f"unknown launch/replay mode: {mode}")
+
+
 def persistent_consistency_errors(
     metrics: dict[str, float | int],
 ) -> list[str]:

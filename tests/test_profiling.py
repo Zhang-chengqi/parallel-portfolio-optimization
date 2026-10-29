@@ -2,6 +2,7 @@ import json
 import unittest
 
 from portfolio.methods.profiling import (
+    launch_replay_invariant_errors,
     parse_profile_metrics,
     persistent_consistency_errors,
     profile_schema,
@@ -179,6 +180,38 @@ class ProfilingTests(unittest.TestCase):
                 }
             ),
             ["halfspace_kernel_launches: persistent=100 sweeps=10"],
+        )
+
+    def test_sequential_launch_invariant_rejects_mismatch(self):
+        self.assertEqual(
+            launch_replay_invariant_errors(
+                {
+                    "sweeps": 10,
+                    "halfspace_kernel_launches": 99,
+                    "nh_used": 4,
+                },
+                mode="sequential",
+            ),
+            [
+                "halfspace_kernel_launches: "
+                "sequential=99 expected=40 sweeps=10 nh_used=4"
+            ],
+        )
+
+    def test_graph_replay_invariant_rejects_mismatch(self):
+        self.assertEqual(
+            launch_replay_invariant_errors(
+                {
+                    "graph_replays": 3,
+                    "graph_chunk_sweeps": 10,
+                    "sweeps": 31,
+                },
+                mode="graph",
+            ),
+            [
+                "graph_replays: graph=30 expected=31 "
+                "chunk_sweeps=10 sweeps=31"
+            ],
         )
 
 

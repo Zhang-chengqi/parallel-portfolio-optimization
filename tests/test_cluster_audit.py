@@ -5,6 +5,7 @@ from pathlib import Path
 
 from scripts.audit_cluster_results import (
     compare_sequential_persistent,
+    generation_invariant_errors,
     summarize_generation,
 )
 
@@ -93,6 +94,33 @@ class ClusterAuditTests(unittest.TestCase):
         self.assertAlmostEqual(comparison["launch_ratio"], 100.0)
         self.assertTrue(comparison["sequential_profile_consistent"])
         self.assertTrue(comparison["persistent_profile_consistent"])
+
+    def test_generation_audit_rejects_launch_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "summary.json"
+            _write_summary(
+                path,
+                [
+                    {
+                        "nh_used": 4,
+                        "profile": {
+                            "sweeps": 10,
+                            "halfspace_kernel_launches": 99,
+                        },
+                    }
+                ],
+            )
+
+            errors = generation_invariant_errors(path, mode="sequential")
+
+        self.assertEqual(
+            errors,
+            [
+                "summary.json:runs[0].rounds[0]: "
+                "halfspace_kernel_launches: sequential=99 expected=40 "
+                "sweeps=10 nh_used=4"
+            ],
+        )
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@
 
 **最终代码提交：** 尚未冻结
 
-**当前活动任务：** Phase 1.4，校验 halfspace launch 与 CUDA Graph replay 不变量
+**当前活动任务：** Phase 1.5，扩展所有正式运行消费二进制文件的 provenance
 
 **当前阻塞：**
 
@@ -40,7 +40,7 @@
   - [x] 修复 `nanosleep`
   - [x] 拒绝空步骤和未知筛选
   - [x] 拒绝 partial/invalid 结果
-  - [ ] 校验 launch/replay 不变量
+  - [x] 校验 launch/replay 不变量
   - [ ] 扩展二进制 provenance
 
 - [ ] **Phase 2：模型 conformance 与实例协议**
@@ -100,6 +100,8 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - Phase 1.2 绿灯：`tests/test_registry.py` 为 `18 passed`；合法 `smoke` dry-run 执行 4 个预期步骤，未知 `--only typo` 非零退出。
 - Phase 1.3 TDD 红灯：GPU 行完成判定缺失，summary 不接受 argv/不返回失败码，verifier 缺失 CSV 与空正式步骤门禁。
 - Phase 1.3 绿灯：`tests/test_registry.py` 为 `20 passed`，GPU/summary 测试为 `6 passed`，`compileall` 通过。
+- Phase 1.4 TDD 红灯：profile 缺少统一的 sequential/graph launch-replay 判定，cluster audit 不因不变量不一致而失败。
+- Phase 1.4 绿灯：`tests/test_profiling.py` 为 `12 passed`，`tests/test_cluster_audit.py` 为 `3 passed`。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
@@ -132,9 +134,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 
 ## 下一步
 
-1. 检查 `portfolio/methods/profiling.py`、`scripts/audit_cluster_results.py` 和现有 profile 测试。
-2. 为 sequential、persistent、graph 三类 launch/replay 不一致添加失败测试。
-3. 将不变量不一致变成 audit 错误和非零退出，再进入 provenance 扩展。
+1. 检查 `portfolio/provenance.py`、`scripts/build.py` 和 verifier 当前只记录哪些二进制。
+2. 添加正式 build metadata 缺失 `solver_cli` 哈希时的失败测试。
+3. 记录 single/double 的 `solver_cli` 与 `full5_gpu_solver`，并完成 Phase 1 回归。
 
 ## 最终记录字段
 
