@@ -17,13 +17,41 @@ from portfolio.benchmarks.full5_constraint_generation import (
     _solver_command,
     _write_round_csv,
     downside_slacks_in_row_order,
+    final_stop_reason,
     finalize_generation_success,
+    should_fallback_full,
 )
 from portfolio.benchmarks.full5_gpu_structured import export_problem
 from portfolio.solvers.full5_problem import build_full5
 
 
 class ConstraintGenerationSchemaTests(unittest.TestCase):
+    def test_final_stop_reason_preserves_screen_mismatch(self):
+        state = SimpleNamespace(
+            stopped=False,
+            history=[],
+        )
+        self.assertEqual(
+            final_stop_reason(
+                [{"stop_reason": "screen_mismatch"}],
+                state,
+            ),
+            "screen_mismatch",
+        )
+
+    def test_fallback_full_runs_only_with_round_budget(self):
+        step = SimpleNamespace(stop_reason="no_new_rows")
+        self.assertTrue(
+            should_fallback_full(step, round_index=0, max_rounds=2)
+        )
+        self.assertFalse(
+            should_fallback_full(step, round_index=0, max_rounds=1)
+        )
+        step.stop_reason = "converged"
+        self.assertFalse(
+            should_fallback_full(step, round_index=0, max_rounds=2)
+        )
+
     def test_final_success_flag_is_written_back_after_gate_failure(self):
         summary = {"success": True, "accuracy_gate_ok": False}
         success = finalize_generation_success(summary, False)

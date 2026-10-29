@@ -16,7 +16,7 @@
 
 **最终代码提交：** 尚未冻结
 
-**当前活动任务：** Phase 3.3，审查 exact active-set constraint generation 的终止和门禁
+**当前活动任务：** Phase 3.4，审查 persistent/CUDA Graph 执行布局消融
 
 **当前阻塞：**
 
@@ -52,7 +52,7 @@
 - [ ] **Phase 3：求解器实现**
   - [x] MOSEK 参考求解器
   - [x] 原始 cuOSQP 基线
-  - [ ] exact constraint generation 改进
+  - [x] exact constraint generation 改进
   - [ ] persistent/Graph 执行消融
 
 - [ ] **Phase 4：正式实验矩阵**
@@ -122,6 +122,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - Phase 3.1：`tests/test_mosek_reference.py` 验证 P 仅下三角、A 单次稀疏提交、变量自由界、辅助非负约束及 optimal/nonoptimal 返回契约；`4 passed`。
 - Phase 3.2：原始 cuOSQP 基线统一 `timeout/oom/max_iter/max_outer/nonfinite_solution/accuracy_failed/solver_error` 分类，main 固定 double precision。
 - Phase 3.2：`cuosqp_solver.solve` 改用唯一临时问题文件，避免同进程并发覆盖；基线/临时文件测试 `4 passed`。
+- Phase 3.3：round 0 不含 downside；仅 `slack < -active_tol` 的行进入 active set，已加入行不会重复。
+- Phase 3.3：`no_new_rows` 在剩余轮次预算内触发一次 `fallback_full`；screen/solver failure 保留真实最终停机原因，不再误写 `max_rounds`。
+- Phase 3.3 验证：constraint-generation schema、active-set、row-selection 共 `22 passed`；`compileall` 通过。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
@@ -154,9 +157,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 
 ## 下一步
 
-1. 检查 `full5_constraint_generation.py` 的 active-set 更新、停机和一致性字段。
-2. 验证 round 0 不含 downside、只加入严格违反行、多轮不重复且有限终止。
-3. 补齐 screen mismatch、fallback 和 accuracy failure 的硬门禁测试。
+1. 审查 sequential/persistent/Graph 的 profile 字段和 CUDA 启动逻辑。
+2. 验证 `sweeps > 0`、`nh_used > 0`、graph chunk 为正且 replay 覆盖全部 sweep。
+3. 用 dry-run 检查 persistent/graph profile 的命令和结果字段。
 
 ## 最终记录字段
 

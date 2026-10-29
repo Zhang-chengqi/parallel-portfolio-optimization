@@ -115,6 +115,25 @@ def finalize_generation_success(
     return bool(success)
 
 
+def final_stop_reason(round_rows: list[dict[str, object]], state) -> str:
+    """Return the actual terminal reason, including non-active-set failures."""
+    for row in reversed(round_rows):
+        reason = row.get("stop_reason")
+        if reason and reason != "continue":
+            return str(reason)
+    if state.stopped and state.history:
+        return str(state.history[-1].stop_reason or "max_rounds")
+    return "max_rounds"
+
+
+def should_fallback_full(step, *, round_index: int, max_rounds: int) -> bool:
+    """Use all downside rows once when an active set stops admitting new rows."""
+    return bool(
+        step.stop_reason == "no_new_rows"
+        and round_index + 1 < max_rounds
+    )
+
+
 def _parse_ns(value: str) -> list[int]:
     values = [int(item) for item in value.split(",") if item.strip()]
     if not values:
@@ -642,6 +661,46 @@ def main() -> int:
                     if step.stop_reason == "converged":
                         success = True
                         break
+                    if should_fallback_full(
+                        step,
+                        round_index=round_index,
+                        max_rounds=args.max_rounds,
+                    ):
+                        fallback_rows = set(range(len(downside_g_rows)))
+                        fallback_row, fallback_z = _run_round(
+                            prob,
+                            fallback_rows,
+                            base_g_rows,
+                            downside_g_rows,
+                            args,
+                            dtype,
+                            exe,
+                            work_dir,
+                            round_index + 1,
+                        )
+                        fallback_row["new_rows"] = max(
+                            0,
+                            len(fallback_rows)
+                            - len(active_state.active_rows),
+                        )
+                        fallback_row["stop_reason"] = "fallback_full"
+                        round_rows.append(fallback_row)
+                        final_z = fallback_z
+                        active_state.active_rows = fallback_rows
+                        if fallback_z is not None:
+                            fallback_diagnostics = diagnose_downside_rows(
+                                prob,
+                                fallback_z,
+                                args.active_tol,
+                            )
+                            fallback_screen = (
+                                fallback_row.get("screen_consistency") or {}
+                            )
+                            success = bool(
+                                fallback_screen.get("ok", False)
+                                and fallback_diagnostics.violated.size == 0
+                            )
+                        break
                     if step.stop_reason is not None:
                         break
                 else:
@@ -670,10 +729,9 @@ def main() -> int:
                 "mosek_active_1e-5": mosek_active,
                 "success": success,
                 "rounds": round_rows,
-                "stop_reason": (
-                    active_state.history[-1].stop_reason
-                    if active_state.stopped
-                    else "max_rounds"
+                "stop_reason": final_stop_reason(
+                    round_rows,
+                    active_state,
                 ),
                 "active_set_history": [
                     asdict(step) for step in active_state.history
