@@ -16,7 +16,7 @@
 
 **最终代码提交：** 尚未冻结
 
-**当前活动任务：** Phase 3.1，审查并测试 MOSEK lifted-QP 参考求解器
+**当前活动任务：** Phase 3.3，审查 exact active-set constraint generation 的终止和门禁
 
 **当前阻塞：**
 
@@ -50,8 +50,8 @@
   - [x] 记录 `A_i` 建模选择和敏感性实验
 
 - [ ] **Phase 3：求解器实现**
-  - [ ] MOSEK 参考求解器
-  - [ ] 原始 cuOSQP 基线
+  - [x] MOSEK 参考求解器
+  - [x] 原始 cuOSQP 基线
   - [ ] exact constraint generation 改进
   - [ ] persistent/Graph 执行消融
 
@@ -119,6 +119,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - Phase 2.3：非对角风险敏感性覆盖 n=20/100、N=3；每块 `A_i` 正定，目标块与 `P` 一致，参考点 zero violation。
 - Phase 2.3：`report/result_audit.md` 已删除旧 `d94d6d4` 当前结论，只保留历史材料边界和新正式结果门禁。
 - Phase 2 完整回归：`python -m pytest -q` 为 `174 passed`，12 条既有 NumPy 弃用警告；`compileall` 通过。
+- Phase 3.1：`tests/test_mosek_reference.py` 验证 P 仅下三角、A 单次稀疏提交、变量自由界、辅助非负约束及 optimal/nonoptimal 返回契约；`4 passed`。
+- Phase 3.2：原始 cuOSQP 基线统一 `timeout/oom/max_iter/max_outer/nonfinite_solution/accuracy_failed/solver_error` 分类，main 固定 double precision。
+- Phase 3.2：`cuosqp_solver.solve` 改用唯一临时问题文件，避免同进程并发覆盖；基线/临时文件测试 `4 passed`。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
@@ -151,9 +154,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 
 ## 下一步
 
-1. 审查 `full5_reference.mosek_solve` 对 P、A、自由界和状态码的映射。
-2. 添加 mocked MOSEK task 接口测试，验证下三角和非零只提交一次。
-3. 统一 reference 返回结构并检查求解后的原始目标、violation 和分解残差。
+1. 检查 `full5_constraint_generation.py` 的 active-set 更新、停机和一致性字段。
+2. 验证 round 0 不含 downside、只加入严格违反行、多轮不重复且有限终止。
+3. 补齐 screen mismatch、fallback 和 accuracy failure 的硬门禁测试。
 
 ## 最终记录字段
 

@@ -52,7 +52,13 @@ def solve(P_csc, q_vec, A_csc, l_vec, u_vec, gpu=True, rho=None, sigma=None,
         -1 if rho is not None and sigma is not None else A.nnz
     )
 
-    tmp = os.path.join(tempfile.gettempdir(), f"cuqp_{os.getpid()}.bin")
+    temp_file = tempfile.NamedTemporaryFile(
+        prefix="cuqp_",
+        suffix=".bin",
+        delete=False,
+    )
+    tmp = temp_file.name
+    temp_file.close()
     with open(tmp, "wb") as f:
         f.write(struct.pack(
             "<iiiiii", MAGIC, n, m, P.nnz, header_a_nnz, dtype_code))

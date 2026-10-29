@@ -170,6 +170,7 @@ def test_main_profile_uses_pinned_n1000_instance(tmp_path):
     assert baseline[baseline.index("--global-budget-high") + 1] == "0.8"
     assert baseline[baseline.index("--downside-budget") + 1] == "0.000201"
     assert baseline[baseline.index("--a5pair") + 1] == "0.05"
+    assert baseline[baseline.index("--precision") + 1] == "double"
 
 
 def test_cluster_validation_script_covers_required_profiles():

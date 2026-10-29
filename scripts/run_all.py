@@ -921,6 +921,8 @@ def profile_steps(
                     main_values["global_low"],
                     "--global-budget-high",
                     main_values["global_high"],
+                    "--precision",
+                    "double",
                     "--timeout",
                     "3600",
                     "--out",
