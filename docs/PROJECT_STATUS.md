@@ -139,6 +139,8 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - 根因：n=1000 round 0 的 `s_plus-s_minus=w-v` residual 从第 100 次 sweep 起固定为 `2e-4`；global 预算把 w 降低后，Dykstra 将共享 slack 裁剪为零，形成不满足等式分解的固定点。
 - 修复：CUDA sweep 末尾新增 exact nonnegative decomposition synchronization，并同步 equality correction；Windows CUDA single/double 编译通过。
 - 修复后 n=1000 exact CG 诊断：round 0 加 1000 条不满足 downside 行，round 1 收敛为 `max_violation=2.287e-14`、`obj=-6.9999594129e-1`、`obj_gap` 通过；round 1 solver process 约 `2.38 s`。
+- Graph audit 诊断：原 Graph profile 未初始化 `sweeps`；已改为始终初始化 profile，并在每个 graph replay 时累计 `graph_chunk` 个 sweep。
+- 修复后 n=1000 full-body GPU 诊断：`converged`，单次约 `2.38 s`，violation `2.29e-14`，obj gap `7.5e-9`。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。

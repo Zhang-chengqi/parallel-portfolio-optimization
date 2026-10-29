@@ -1178,7 +1178,7 @@ int main(int argc, char** argv) {
         std::getenv("FULL5_PERSISTENT") != nullptr && nh > 0;
     Full5Profile profile;
     profile.persistent_halfspaces = use_persistent;
-    if (std::getenv("FULL5_PROFILE") != nullptr && !use_graph) {
+    if (std::getenv("FULL5_PROFILE") != nullptr) {
         profile.init(inner_check_interval);
     }
     int completed_outer = 0;
@@ -1375,6 +1375,7 @@ int main(int argc, char** argv) {
                 it += graph_chunk;
                 did_graph_chunk = true;
                 profile.graph_replays += 1;
+                profile.sweeps += graph_chunk;
             } else {
                 launch_sweep(0, profile.enabled);
                 it += 1;
