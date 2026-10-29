@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from experiments.registry import dependency_closure, dependency_order
 from scripts.run_all import (
     PROJECT_ROOT,
@@ -57,6 +59,30 @@ def test_selected_steps_can_disable_dependency_expansion():
         steps, {"full5_gpu"}, set(), include_dependencies=False
     )
     assert [step.name for step in selected] == ["full5_gpu"]
+
+
+def test_selected_steps_rejects_unknown_only_experiment():
+    steps = [Step("full5_gpu", ["echo", "gpu"], group="full5")]
+
+    with pytest.raises(ValueError, match="unknown --only"):
+        selected_steps(steps, {"typo"}, set())
+
+
+def test_selected_steps_rejects_unknown_group():
+    steps = [Step("full5_gpu", ["echo", "gpu"], group="full5")]
+
+    with pytest.raises(ValueError, match="unknown --group"):
+        selected_steps(steps, set(), {"not-a-group"})
+
+
+def test_selected_steps_rejects_empty_intersection():
+    steps = [
+        Step("full5_gpu", ["echo", "gpu"], group="full5"),
+        Step("plot_full5", ["echo", "plot"], group="plots"),
+    ]
+
+    with pytest.raises(ValueError, match="matched no steps"):
+        selected_steps(steps, {"full5_gpu"}, {"plots"})
 
 
 def test_box_profile_uses_formal_sequential_gate(tmp_path):

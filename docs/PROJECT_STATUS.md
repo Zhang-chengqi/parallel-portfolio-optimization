@@ -16,7 +16,7 @@
 
 **最终代码提交：** 尚未冻结
 
-**当前活动任务：** Phase 1.2，拒绝未知筛选和空 experiment 选择
+**当前活动任务：** Phase 1.3，将 partial/invalid 结果和空 manifest 步骤变成硬失败
 
 **当前阻塞：**
 
@@ -38,7 +38,7 @@
 
 - [ ] **Phase 1：可复现性门禁与 Windows 兼容**
   - [x] 修复 `nanosleep`
-  - [ ] 拒绝空步骤和未知筛选
+  - [x] 拒绝空步骤和未知筛选
   - [ ] 拒绝 partial/invalid 结果
   - [ ] 校验 launch/replay 不变量
   - [ ] 扩展二进制 provenance
@@ -96,6 +96,8 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 - Phase 1.1 TDD 红灯：`tests/test_platform_build.py::test_gpu_memory_wait_is_cross_platform` 因源码仍含 `nanosleep` 失败。
 - Phase 1.1 绿灯：同一测试通过；`cuosqp/gpu/memory.cu` 改用 C++ 标准库 `std::this_thread::sleep_for`。
 - Phase 1.1 Windows CUDA 13 smoke build：single 与 double 均成功，生成 `solver_cli` 和 `full5_gpu_solver`；只有 MSVC C4819 代码页警告。
+- Phase 1.2 TDD 红灯：未知 `--only`、未知 `--group`、合法筛选空交集三种情况均返回空列表而不报错。
+- Phase 1.2 绿灯：`tests/test_registry.py` 为 `18 passed`；合法 `smoke` dry-run 执行 4 个预期步骤，未知 `--only typo` 非零退出。
 - SSH 配置已确认：`manage -> 222.195.77.222`，用户 `zcq`；本机 `id_rsa` 的指纹为 `SHA256:6Mt04cNSrBir2ukpgIzsf1nTO3zXh7DjcAM9+gdHKmk`。
 - 服务器接受 `publickey,password,keyboard-interactive`；本机公钥已被提供但被服务器拒绝，说明不是客户端算法或密钥文件读取问题。
 - 共享 `user` 账号可进入密码/验证码流程，但 `QRcode.png` 解码后的 TOTP 标签是 `otpauth://totp/zcq@manage`，不能用于 `user` 账号；个人账号 `zcq` 仍缺少已授权的密钥或一次性认证。
@@ -128,9 +130,9 @@ Phase 0 已建立干净工作树，基线测试正在进行。已完成的基础
 
 ## 下一步
 
-1. 为 `selected_steps` 增加未知 `--only`、未知 `--group` 和空选择失败测试。
-2. 以最小改动实现严格选择门禁，并回归 `tests/test_registry.py`。
-3. 继续 Phase 1.3--1.5 的 partial/invalid 结果、profile 不变量和二进制 provenance 门禁。
+1. 检查 `full5_gpu_structured.py`、`full5_summary.py` 和 `verify_run.py` 的现有状态判定。
+2. 先添加 partial/invalid CSV 与空 manifest 步骤的失败测试，再实现硬门禁。
+3. 继续 Phase 1.4--1.5 的 profile 不变量和二进制 provenance 门禁。
 
 ## 最终记录字段
 

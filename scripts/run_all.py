@@ -1226,8 +1226,21 @@ def selected_steps(
     include_dependencies: bool = True,
 ) -> list[Step]:
     available = {step.name: step for step in steps}
+    known_groups = {
+        EXPERIMENTS[step.name].group if step.name in EXPERIMENTS else step.group
+        for step in available.values()
+    }
+    unknown_only = sorted(only - available.keys())
+    if unknown_only:
+        raise ValueError(
+            f"unknown --only experiment(s): {', '.join(unknown_only)}"
+        )
+    unknown_groups = sorted(groups - known_groups)
+    if unknown_groups:
+        raise ValueError(f"unknown --group(s): {', '.join(unknown_groups)}")
+
     requested = []
-    for step in steps:
+    for step in available.values():
         metadata = EXPERIMENTS.get(step.name)
         group = metadata.group if metadata else step.group
         if only and step.name not in only:
@@ -1236,6 +1249,8 @@ def selected_steps(
             continue
         requested.append(step.name)
 
+    if (only or groups) and not requested:
+        raise ValueError("experiment selection matched no steps")
     if not include_dependencies or (not only and not groups):
         return [available[name] for name in requested]
 
