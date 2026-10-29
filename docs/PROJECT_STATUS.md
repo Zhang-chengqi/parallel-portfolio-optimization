@@ -1,8 +1,8 @@
 # 项目状态
 
-**状态：** `in_progress`
+**状态：** `completed`
 
-**当前阶段：** `Phase 7 / 8`，最终验收与清理
+**当前阶段：** `Phase 7 / 8 completed`，最终验收与交付完成
 
 **最后更新：** 2026-10-30 Asia/Shanghai
 
@@ -18,7 +18,9 @@
 
 **最终文档内容提交：** `541973c`（`docs: finalize verified full5 report and reproducibility`）
 
-**当前活动任务：** 状态回填提交和分支推送
+**远端分支 HEAD：** 以 `git rev-parse origin/codex/full5-completion` 为准
+
+**当前活动任务：** 无
 
 **当前阻塞：** 无。集群 `manage` 和无交互 GPU 节点跳转已验证；正式批次已经完成。
 
@@ -31,7 +33,7 @@
 - [x] **Phase 4：正式实验矩阵**
 - [x] **Phase 5：集群环境与免交互执行**
 - [x] **Phase 6：报告重写与数据绑定**
-- [ ] **Phase 7：最终验收与清理**
+- [x] **Phase 7：最终验收与清理**
   - [x] 六份运行 manifest 和严格 verifier
   - [x] 跨批次 audit
   - [x] 结果快照与四张图
@@ -39,6 +41,7 @@
   - [x] 最终 pytest、compileall、pyflakes、diff 检查
   - [x] 创建文档/报告内容提交 `541973c`
   - [x] 状态回填提交
+  - [x] 推送 `codex/full5-completion`
   - [x] 推送 `codex/full5-completion`
   - [x] 删除临时文件
 
@@ -138,10 +141,11 @@ Binding：
 - 正式图：`report/figures/*.pdf`、`*.svg`，不进入 Git
 - 本地结果：`results/formal/16b9de2/`，不进入 Git
 
-## 下一步
+## 交付结论
 
-1. 创建并推送状态回填提交。
-2. 确认远端分支不含 PDF、图和 results。
+- 必做项已经完成，工作区保持干净。
+- 远端分支不含 PDF、图和 results；这些文件只保留在本地。
+- 后续实验可从 `16b9de2` 的六个 run 和本状态文件继续。
 
 ## 证据规则
 
