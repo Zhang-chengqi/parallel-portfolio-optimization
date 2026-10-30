@@ -1074,4 +1074,4 @@ formal_run_ids
 - [x] 记录 Windows Python/CUDA 工具链环境
 - [x] 在新干净提交上重跑六个正式 run
 - [x] 更新报告区间、结果审计、复现附录和状态
-- [ ] 完成最终 PDF、GitHub 产物边界和严格 verifier 复核
+- [x] 完成最终 PDF、GitHub 产物边界和严格 verifier 复核

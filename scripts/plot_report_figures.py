@@ -454,7 +454,7 @@ def figure_main_comparison() -> Path:
 
     fig, axes = plt.subplots(1, 2, figsize=(6.2, 2.8))
     for ax, values, ylabel, panel in (
-        (axes[0], times, "solver-process 时间（s，对数）", "(a)"),
+        (axes[0], times, "报告时间（s，对数；口径见正文）", "(a)"),
         (axes[1], violations, "最大约束违反量（对数）", "(b)"),
     ):
         bars = ax.bar(

@@ -953,7 +953,8 @@ $[\StructuredMainCILow,\StructuredMainCIHigh]$。}
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.96\linewidth]{figures/fig_main_comparison}
-\caption{主实例的求解时间与可行性。左图使用对数时间轴；原始 cuOSQP 的柱
+\caption{主实例的报告时间与可行性。左图使用对数时间轴，各方法按正文
+定义的时间口径展示；原始 cuOSQP 的柱
 标有“无效”，其时间只表示达到迭代上限前的过程。右图为原始模型最大约束
 违反量，虚线为 $10^{-5}$ 验收门限。}
 \label{fig:main-comparison}
@@ -1149,7 +1150,7 @@ $0.581957$ s，但该实验只有单个随机种子和两个时期档，不能�
 指标 & 逐行 launch & CUDA Graph 重放 \\
 \midrule
 host 侧启动 / replay 调用次数 & 242\,400 & 60 \\
-图内 halfspace 节点数 & 242\,400 & 242\,400 \\
+图内 halfspace 节点执行数（累计） & 242\,400 & 242\,400 \\
 每个 replay 覆盖的 sweep 数 & -- & 10 \\
 solver 进程时间 (s) & 6.493714 & 6.178404 \\
 求解器 wall time（profiling, s） & 5.770 & 5.250 \\

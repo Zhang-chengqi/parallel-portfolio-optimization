@@ -1,8 +1,8 @@
 # 项目状态
 
-**状态：** `remediation-in-progress`
+**状态：** `completed`
 
-**当前阶段：** 新正式证据已生成，正在完成报告与最终验收 2/3
+**当前阶段：** Post-audit remediation 完成
 
 **最后更新：** 2026-10-30 Asia/Shanghai
 
@@ -14,11 +14,11 @@
 
 **最终实验代码提交：** `8923fc50bcb301873cb147c530ac687d1eb40ccc`
 
-**最终文档内容提交：** 本轮文档提交，hash 以 `git log -1` 为准
+**最终文档内容提交：** `dd53c09`（`docs: bind final results to 8923fc5 formal runs`）
 
 **远端分支 HEAD：** 状态回填提交之后以 `git rev-parse origin/codex/full5-completion` 为准
 
-**当前活动任务：** 更新报告、最终 verifier、PDF 与远端产物边界检查
+**当前活动任务：** 无
 
 **当前阻塞：** 无
 
@@ -42,7 +42,7 @@
 - [x] 明确 MOSEK 与 cuOSQP 的计时范围不同
 - [x] 记录 Windows/Python/CUDA 兼容环境
 - [x] 重跑六个正式 run
-- [ ] 回填新 CI、run id、报告和审计
+- [x] 回填新 CI、run id、报告和审计
 
 ## 第一轮复审后整改
 
@@ -122,6 +122,7 @@ Binding：
 - 本地 `git diff --check`：通过
 - 集群 preflight：通过
 - 集群正式批次：完成
+- 集群 pytest：`201 passed`
 - CUDA 12.2 single/double 构建：通过
 - 六个 run 的 strict verifier：通过
 - 集群 audit：通过

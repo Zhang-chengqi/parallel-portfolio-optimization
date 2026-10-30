@@ -48,7 +48,7 @@ gap，而不是只统计 solver 返回的 `converged`。
 - sequential halfspace launch `242,400`；
 - persistent block launch `600`；
 - CUDA Graph replay `60`；
-- Graph 图内 halfspace 节点数仍为 `242,400`。
+- Graph 图内 halfspace 节点累计执行数仍为 `242,400`。
 
 该批次 solver-process 时间：
 
