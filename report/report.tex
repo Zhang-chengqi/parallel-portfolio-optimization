@@ -36,6 +36,7 @@
 
 \newcommand{\fronttitle}[1]{\begin{center}{\color{sectionink}\bfseries\zihao{4} #1}\end{center}}
 \newcommand{\keywordblock}[1]{\par\vspace{0.85em}\noindent{\color{sectionink}\bfseries 关键词：}\,{\color{subsectionink}#1}\par}
+\input{formal_values.tex}
 
 \title{投资组合优化问题的并行高效求解研究}
 \author{张诚琪}
@@ -103,10 +104,10 @@ downside 耦合约束。显式展开后，问题仍保持稀疏的局部变量�
 
 主实例 $n=1000,N=1$ 有 1,002,000 个变量、1,505,503 条约束和 5,007,000 个
 $A$ 非零元。原始 cuOSQP 在 20,000 次迭代后仍给出最大违反量
-$2.449\times10^3$，没有形成有效解。加入 slack 同步和结构化执行后，改进
-cuOSQP 的 10 次运行全部收敛，均值为 $1.911757$ s，最大违反量
-$1.421\times10^{-14}$，相对 MOSEK 的目标 gap 为 $2.820\times10^{-6}$；
-同一批次的 MOSEK 10 次均值为 $51.075743$ s。两轮约束生成中，persistent
+$\OriginalMainViolation$，没有形成有效解。加入 slack 同步和结构化执行后，改进
+cuOSQP 的 10 次运行全部收敛，均值为 $\StructuredMainTime$ s，最大违反量
+$\StructuredMainViolation$，相对 MOSEK 的目标 gap 为 $\StructuredMainGap$；
+同一批次的 MOSEK 10 次均值为 $\MosekMainTime$ s。两轮约束生成中，persistent
 路径把 halfspace kernel launch 从 $242\,400$ 降到 $600$，CUDA Graph 把
 host 侧调用压到 $60$ 次 replay，图内节点数仍为 $242\,400$。共享节点上的
 单批次时间差异只作为实测记录，本文不据此声明稳定 wall-clock 加速。
@@ -581,10 +582,10 @@ violation $10^{-5}$、相对 gap $10^{-4}$。同一实例的 MOSEK 解作为参�
 \toprule
 方法 & 状态 & 有效运行 & 时间 (s) & violation / gap \\
 \midrule
-MOSEK & optimal & 10/10 & $51.075743$ &
-$2.455\times10^{-8}$ / 0 \\
-原始 cuOSQP & max\_iter & 0/1 & $143.9759$ &
-$2.449\times10^{3}$ / $3.910\times10^{3}$ \\
+MOSEK & optimal & 10/10 & $\MosekMainTime$ &
+$\MosekMainViolation$ / 0 \\
+原始 cuOSQP & max\_iter & 0/1 & $\OriginalMainTime$ &
+$\OriginalMainViolation$ / $\OriginalMainGap$ \\
 \bottomrule
 \end{tabular}
 \caption{$n=1000,N=1$ 主实例上原始 cuOSQP 与 MOSEK 的结果。原始 cuOSQP
@@ -593,13 +594,13 @@ $2.449\times10^{3}$ / $3.910\times10^{3}$ \\
 \end{table}
 
 原始 cuOSQP 在第 20,000 次迭代结束时的原目标值为
-$2.736175866\times10^3$，相对 MOSEK 参考的 gap 为
-$3.910\times10^3$，最大约束违反量为 $2.449\times10^3$。这些数值说明
-求解器没有接近参考解；把它和 MOSEK 的 43.24 s 直接相除不能得到有意义的
+$\OriginalMainObj$，相对 MOSEK 参考的 gap 为
+$\OriginalMainGap$，最大约束违反量为 $\OriginalMainViolation$。这些数值说明
+求解器没有接近参考解；把它和 MOSEK 的 $\MosekMainTime$ s 直接相除不能得到有意义的
 加速比，因为两个算法在表中完成的不是同一个精度目标。
 
 失败路径本身仍然可比较：MOSEK 在 10 次有效运行中均得到
-$2.455\times10^{-8}$ 的 violation；原始 cuOSQP 的一次运行在达到迭代上限
+$\MosekMainViolation$ 的 violation；原始 cuOSQP 的一次运行在达到迭代上限
 时，violation 比验收门限高八个数量级。表~\ref{tab:original-baseline}
 因此只支持“原始全量导出无法求解该实例”，不支持“MOSEK 比 cuOSQP 慢”。
 
@@ -937,14 +938,15 @@ $n=1000,N=1$ 的三方法结果见表~\ref{tab:main-comparison}。
 \toprule
 方法 & 状态 & 有效/请求 & 时间 (s) & 相对 gap & 最大 violation \\
 \midrule
-MOSEK & optimal & 10/10 & $51.075743$ & 0 & $2.455\times10^{-8}$ \\
-原始 cuOSQP & max\_iter & 0/1 & $143.9759$ & $3.910\times10^{3}$ & $2.449\times10^{3}$ \\
-改进 cuOSQP & converged & 10/10 & $1.911757$ & $2.820\times10^{-6}$ & $1.421\times10^{-14}$ \\
+MOSEK & optimal & 10/10 & $\MosekMainTime$ & 0 & $\MosekMainViolation$ \\
+原始 cuOSQP & max\_iter & 0/1 & $\OriginalMainTime$ & $\OriginalMainGap$ & $\OriginalMainViolation$ \\
+改进 cuOSQP & converged & 10/10 & $\StructuredMainTime$ & $\StructuredMainGap$ & $\StructuredMainViolation$ \\
 \bottomrule
 \end{tabular}
 \caption{$n=1000,N=1$ 主实例的三方法对比。原始 cuOSQP 没有通过精度门禁；
 改进 cuOSQP 的时间为 10 次均值，MOSEK 的 Student t 95\% CI 为
-$[48.185637,53.965849]$，改进方法为 $[1.661835,2.161679]$。}
+$[\MosekMainCILow,\MosekMainCIHigh]$，改进方法为
+$[\StructuredMainCILow,\StructuredMainCIHigh]$。}
 \label{tab:main-comparison}
 \end{table}
 
@@ -957,13 +959,14 @@ $[48.185637,53.965849]$，改进方法为 $[1.661835,2.161679]$。}
 \label{fig:main-comparison}
 \end{figure}
 
-改进 cuOSQP 的原目标值为 $-0.6999960009$，MOSEK 为 $-0.6999940269$；
-两者差对应的相对 gap 为 $2.820\times10^{-6}$，在统一门限内。10 次运行
+改进 cuOSQP 的原目标值为 $\StructuredMainObj$，MOSEK 为 $\MosekMainObj$；
+两者差对应的相对 gap 为 $\StructuredMainGap$，在统一门限内。10 次运行
 时间比在同一批次的上下界为
-$22.29$--$32.47$，中心值为 $26.72$。该比值说明在本实例、本套 double
-二进制和本批次条件下，改进路径比 MOSEK 参考求解快约一个数量级；由于
-两者没有交替执行，且共享节点负载未受控，本文不把它写成跨环境保证。
-原始 cuOSQP 的 143.98 s 不参与时间比：它没有求出有效解。
+$\StructuredVsMosekRatioLow$--$\StructuredVsMosekRatioHigh$，中心值为
+$\StructuredVsMosekRatio$。该数值只是 MOSEK Python 调用总时间与 cuOSQP
+求解进程时间的观测比：MOSEK 计时包含模型构建，而 cuOSQP 计时不含问题导出，
+且两者没有交替执行。因此本文不把它解释为同口径加速比。
+原始 cuOSQP 的 $\OriginalMainTime$ s 不参与时间比：它没有求出有效解。
 
 \subsection{结构化行执行的 launch 次数对照}
 \label{sec:launch}
@@ -1175,8 +1178,8 @@ $3.246332$ s 与 $3.127934$ s，Graph 路径较低；由于只有一组同批次
         形成一致运行链路：六个正式 run 共享同一提交与实例协议，并通过
         manifest、严格 verifier 和跨批次 audit；
   \item 原始 cuOSQP 在主实例上达到 20,000 次迭代上限，有效运行 0/1，
-        violation 为 $2.449\times10^3$；改进 cuOSQP 的 10 次运行全部收敛，
-        violation $1.421\times10^{-14}$，gap $2.820\times10^{-6}$；
+        violation 为 $\OriginalMainViolation$；改进 cuOSQP 的 10 次运行全部收敛，
+        violation $\StructuredMainViolation$，gap $\StructuredMainGap$；
   \item 在 cut-required 实例上，约束生成完成了“发现违反 $\to$ 加入
         downside 行 $\to$ 重解 $\to$ 违反归零”的闭环，第 1 轮的违反行数
         由 $8$ / $24$ 降为 $0$；
@@ -1231,11 +1234,11 @@ $3.246332$ s 与 $3.127934$ s，Graph 路径较低；由于只有一组同批次
 $2.287\times10^{-14}$。
 
 原始 cuOSQP 在主实例上有效运行 0/1，20,000 次迭代后 violation 为
-$2.449\times10^3$、相对 gap 为 $3.910\times10^3$。改进 cuOSQP 的 10 次
-运行全部收敛，均值 $1.911757$ s，violation $1.421\times10^{-14}$，
-相对 gap $2.820\times10^{-6}$。同一批次 MOSEK 的 10 次均值为
-$51.075743$ s，观测时间比中心值 $26.72$；该比值有正式 manifest 支撑，
-但计时未做交替 A/B，因此只适用于当前共享节点批次。
+$\OriginalMainViolation$、相对 gap 为 $\OriginalMainGap$。改进 cuOSQP 的 10 次
+运行全部收敛，均值 $\StructuredMainTime$ s，violation $\StructuredMainViolation$，
+相对 gap $\StructuredMainGap$。同一批次 MOSEK 的 10 次均值为
+$\MosekMainTime$ s，观测时间比中心值 $\StructuredVsMosekRatio$；该比值有正式
+manifest 支撑，但两者计时范围不同且未做交替 A/B，因此只适用于当前批次记录。
 
 两轮约束生成中，halfspace launch 从 $242\,400$ 降到 $600$；CUDA Graph
 把 host 侧调用降到 $60$ 次 replay，图内节点数仍为 $242\,400$。三种执行

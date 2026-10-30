@@ -1064,5 +1064,14 @@ formal_run_ids
 - [x] 对六个 run 执行严格 verifier 和 audit
 - [x] 更新报告、复现附录、结果审计和状态
 
+### Task R5: 修复交付审计中发现的问题
 
-
+- [x] 将时间汇总改为样本标准差 `ddof=1`
+- [x] 对每次 GPU 运行独立检查 feas/gap 并计入 `valid_runs`
+- [x] 主结果数值由 `report/formal_values.tex` 统一生成并校验
+- [x] 删除报告中的旧 MOSEK `43.24 s`
+- [x] 明确 MOSEK 与 cuOSQP 的计时范围不同，不再表述为同口径加速
+- [x] 记录 Windows Python/CUDA 工具链环境
+- [ ] 在新干净提交上重跑六个正式 run
+- [ ] 更新报告区间、结果审计、复现附录和状态
+- [ ] 完成最终 PDF、GitHub 产物边界和严格 verifier 复核

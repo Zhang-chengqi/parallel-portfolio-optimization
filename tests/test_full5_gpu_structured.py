@@ -4,6 +4,7 @@ from unittest.mock import patch
 import portfolio.benchmarks.full5_gpu_structured as full5_gpu_structured
 from portfolio.benchmarks.full5_gpu_structured import (
     classify_accuracy_status,
+    run_passes_accuracy_gate,
     solver_environment,
 )
 
@@ -32,6 +33,28 @@ class Full5GpuStructuredTests(unittest.TestCase):
         )
         self.assertEqual(run_status, "completed")
         self.assertEqual(solver_status, "converged")
+
+    def test_run_accuracy_gate_rejects_converged_infeasible_run(self):
+        self.assertFalse(
+            run_passes_accuracy_gate(
+                "converged",
+                violation=2e-3,
+                gap=1e-6,
+                feas_tol=1e-5,
+                gap_tol=1e-4,
+            )
+        )
+
+    def test_run_accuracy_gate_accepts_converged_accurate_run(self):
+        self.assertTrue(
+            run_passes_accuracy_gate(
+                "converged",
+                violation=5e-6,
+                gap=5e-6,
+                feas_tol=1e-5,
+                gap_tol=1e-4,
+            )
+        )
 
     def test_row_is_complete_requires_every_requested_run(self):
         self.assertFalse(

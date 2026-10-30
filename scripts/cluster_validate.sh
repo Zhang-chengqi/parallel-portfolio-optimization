@@ -138,6 +138,13 @@ if [[ "$RUN_GRAPH" == "1" ]]; then
 fi
 python scripts/audit_cluster_results.py "${AUDIT_ARGS[@]}"
 
+if [[ "${CHECK_REPORT_VALUES:-0}" == "1" ]]; then
+  python scripts/formal_report_values.py \
+    --comparison "$RUN_ROOT/$MAIN_RUN/portfolio/full5_comparison.csv" \
+    --macros-out report/formal_values.tex \
+    --check
+fi
+
 echo "[cluster] validation complete"
 echo "[cluster] conformance: $RUN_ROOT/$CONFORMANCE_RUN"
 echo "[cluster] main:        $RUN_ROOT/$MAIN_RUN"

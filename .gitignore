@@ -57,6 +57,7 @@ report/*
 !report/README.md
 !report/scripts/
 !report/report.tex
+!report/formal_values.tex
 !report/result_audit.md
 !report/school.png
 # 图 PDF 与正文 PDF 暂不跟踪；克隆后运行 scripts/plot_report_figures.py 生成。

@@ -26,6 +26,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+from portfolio.benchmarks.full5_stats import summarize_times
 from portfolio.solvers.full5_problem import (
     DEFAULT_FULL5_MONTHS,
     build_full5,
@@ -241,8 +242,7 @@ def main():
                 f.flush()
                 continue
 
-            mean_time = float(np.mean(times))
-            std_time = float(np.std(times))
+            mean_time, std_time = summarize_times(times)
             x = result["x"]
             qp_obj = float(0.5 * x @ (prob["P"] @ x) + prob["q"] @ x)
             orig_obj = original_objective(prob, x)

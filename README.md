@@ -43,10 +43,11 @@ report/
 统一入口不依赖操作系统后缀。`build.py` 自动处理 CMake 的单配置/多配置布局、
 Windows `.exe`、Linux 可执行文件以及 `.dll`/`.so`。
 
-Windows 支持 CPU 构建和 Python 测试；CUDA 构建按当前 CUDA toolkit 尽力兼容。
-正式性能实验只以 Ubuntu 计算节点上的 CUDA 12.2、Python 3.10、MOSEK 11.2.4
-和 RTX 4090 结果为准。其他系统或显卡上的运行结果只能作为兼容性诊断，
-不进入正式性能结论。
+本地 Windows 兼容环境为 Windows 11 家庭版（内核版本 `10.0.26200`）、
+Python 3.13.7、CMake 4.2.3、CUDA toolkit 13.0.3 和 RTX 4060 Laptop GPU。
+该环境用于 Python 回归、路径和二进制布局检查；CUDA 构建与运行按本机
+toolkit 尽力兼容，不进入正式性能结论。正式实验只以 Ubuntu 20.04.6、
+CUDA 12.2、Python 3.10、MOSEK 11.2.4 和 RTX 4090 结果为准。
 
 当前正式结果对应实验代码提交
 `c52b4c8bd320fd480c51f38e833bbce2b52d417b`。实际运行环境如下：

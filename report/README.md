@@ -5,6 +5,7 @@
 | 文件 | 说明 |
 |---|---|
 | `report.tex` | 当前正式中文报告，含学校封面、页眉与目录（UTF-8 with BOM，请保持该编码） |
+| `formal_values.tex` | 从正式 `full5_comparison.csv` 生成的正文数值宏，纳入 Git |
 | `report.pdf` | 本地编译产物，不纳入 Git |
 | `figures/fig_main_comparison.pdf` | 主实例三方法对比，本地生成，不纳入 Git |
 | `figures/fig_launch_count.pdf` | host 侧启动/replay 次数，本地生成，不纳入 Git |
@@ -49,3 +50,14 @@ python scripts/plot_report_figures.py
 正文表格与图的所有数值都来自同一正式结果归档，其代码版本、提交号、指纹、
 复现命令与逐字段核对方式记录在仓库根目录的 `REPRODUCIBILITY.md`。正文不
 出现运行目录名或版本标签；需要复核时以该文件为准。
+
+主实验时间、区间、目标值、violation 和跨方法比值由
+`formal_values.tex` 统一提供。正式结果更新后运行：
+
+```bash
+python scripts/formal_report_values.py \
+  --comparison results/formal/<commit-prefix>/main_<commit-prefix>/portfolio/full5_comparison.csv
+python scripts/formal_report_values.py \
+  --comparison results/formal/<commit-prefix>/main_<commit-prefix>/portfolio/full5_comparison.csv \
+  --check
+```

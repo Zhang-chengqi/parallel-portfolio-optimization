@@ -51,8 +51,10 @@
 | CMake | 3.29.0 |
 | 构建架构 | `CMAKE_CUDA_ARCHITECTURES=89` |
 
-Windows 支持 Python 测试、CPU 构建和 CUDA 13 smoke build；正式性能结果只从
-上述 Ubuntu/CUDA 12.2 环境产生。
+本地 Windows 兼容检查环境为 Windows 11 家庭版（`10.0.26200`）、
+Python 3.13.7、CMake 4.2.3、CUDA toolkit 13.0.3 和 RTX 4060 Laptop GPU。
+该环境用于 Python 回归、路径及二进制布局检查；CUDA 构建和运行按本机
+toolkit 尽力兼容。正式性能结果只从上述 Ubuntu/CUDA 12.2 环境产生。
 
 ## 4. 构建与正式运行
 

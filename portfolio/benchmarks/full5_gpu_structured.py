@@ -27,6 +27,7 @@ import scipy.sparse as sp
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from portfolio.benchmarks.full5_reference import mosek_solve
+from portfolio.benchmarks.full5_stats import summarize_times
 from portfolio.binaries import find_cuosqp_binary
 from portfolio.methods.row_groups import full5_row_groups
 from portfolio.paths import output_path
@@ -147,6 +148,23 @@ def classify_accuracy_status(
     if run_status == "completed" and not accuracy_ok:
         return "partial_accuracy", "converged_accuracy_failed"
     return run_status, solver_status
+
+
+def run_passes_accuracy_gate(
+    solver_status: str,
+    violation: float,
+    gap: float,
+    feas_tol: float,
+    gap_tol: float,
+) -> bool:
+    """Return whether one solver run satisfies every formal accuracy gate."""
+    return (
+        solver_status == "converged"
+        and np.isfinite(violation)
+        and np.isfinite(gap)
+        and violation <= feas_tol
+        and gap <= gap_tol
+    )
 
 
 def export_problem(
@@ -489,7 +507,9 @@ def main():
                 run_error = None
                 run_statuses = []
                 valid_runs = 0
-                converged_x = None
+                valid_run_metrics = []
+                last_run_metrics = None
+                last_run_x = None
                 for _ in range(runs):
                     t0 = time.perf_counter()
                     try:
@@ -514,19 +534,57 @@ def main():
                         run_error = "error_code_%d" % proc.returncode
                         break
                     status_fields = parse_solver_status(proc.stdout)
-                    run_statuses.append(status_fields.get("status", "unknown"))
+                    solver_status = status_fields.get("status", "unknown")
+                    candidate = np.fromfile(
+                        out_path, dtype=dtype
+                    ).astype(float)
+                    candidate_metrics = None
+                    if (
+                        candidate.size == prob["n"]
+                        and np.isfinite(candidate).all()
+                    ):
+                        violation = max_violation(
+                            candidate,
+                            prob["A"],
+                            prob["l"],
+                            prob["u"],
+                        )
+                        objective = original_objective(prob, candidate)
+                        gap = (
+                            abs(objective - ref_obj)
+                            / (abs(ref_obj) + 1e-10)
+                            if np.isfinite(ref_obj)
+                            else float("nan")
+                        )
+                        candidate_metrics = {
+                            "x": candidate,
+                            "violation": float(violation),
+                            "gap": float(gap),
+                            "obj": float(objective),
+                        }
+                        last_run_x = candidate
+                        last_run_metrics = candidate_metrics
+                    if (
+                        candidate_metrics is not None
+                        and run_passes_accuracy_gate(
+                            solver_status,
+                            candidate_metrics["violation"],
+                            candidate_metrics["gap"],
+                            args.feas_tol,
+                            args.gap_tol,
+                        )
+                    ):
+                        run_statuses.append("converged")
+                        valid_run_metrics.append(candidate_metrics)
+                    else:
+                        run_statuses.append(
+                            "converged_accuracy_failed"
+                            if solver_status == "converged"
+                            else solver_status
+                        )
                     valid_runs, _, _ = summarize_run_statuses(
                         run_statuses, runs
                     )
-                    if run_statuses[-1] == "converged":
-                        candidate = np.fromfile(
-                            out_path, dtype=dtype
-                        ).astype(float)
-                        if (
-                            candidate.size == prob["n"]
-                            and np.isfinite(candidate).all()
-                        ):
-                            converged_x = candidate
                 if run_error:
                     exit_code = 1
                     writer.writerow(
@@ -540,8 +598,7 @@ def main():
                     )
                     csvf.flush()
                     continue
-                elapsed = float(np.mean(times))
-                elapsed_std = float(np.std(times))
+                elapsed, elapsed_std = summarize_times(times)
                 if proc is not None:
                     print("  " + proc.stdout.strip().replace("\n", "\n  "))
                 status_fields = parse_solver_status(proc.stdout)
@@ -554,9 +611,13 @@ def main():
                     run_statuses, runs
                 )
                 x = (
-                    converged_x
-                    if converged_x is not None
-                    else np.fromfile(out_path, dtype=dtype).astype(float)
+                    valid_run_metrics[-1]["x"]
+                    if valid_run_metrics
+                    else (
+                        last_run_x
+                        if last_run_x is not None
+                        else np.fromfile(out_path, dtype=dtype).astype(float)
+                    )
                 )
 
             if x.size != prob["n"]:
@@ -596,6 +657,16 @@ def main():
                 if np.isfinite(ref_obj)
                 else float("nan")
             )
+            if valid_run_metrics:
+                viol = max(
+                    metric["violation"] for metric in valid_run_metrics
+                )
+                gap = max(metric["gap"] for metric in valid_run_metrics)
+                obj = valid_run_metrics[-1]["obj"]
+            elif last_run_metrics is not None:
+                viol = last_run_metrics["violation"]
+                gap = last_run_metrics["gap"]
+                obj = last_run_metrics["obj"]
             valid_runs, run_status, solver_status = summarize_run_statuses(
                 run_statuses, runs
             )
