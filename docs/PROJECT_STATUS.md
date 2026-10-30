@@ -14,9 +14,9 @@
 
 **最终实验代码提交：** `c52b4c8bd320fd480c51f38e833bbce2b52d417b`
 
-**最终文档内容提交：** 本轮文档提交，hash 以 `git log -1` 为准
+**最终文档内容提交：** `cab3be5`（`docs: bind final report to 240-month verified runs`）
 
-**远端分支 HEAD：** 以 `git rev-parse origin/codex/full5-completion` 为准
+**远端分支 HEAD：** 状态回填提交之后以 `git rev-parse origin/codex/full5-completion` 为准
 
 **当前活动任务：** 无
 
