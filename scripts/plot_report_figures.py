@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from pathlib import Path
 
 import matplotlib
@@ -28,14 +29,15 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
 ROOT = Path(__file__).resolve().parents[1]
-RUN_ROOT = ROOT / "results" / "formal" / "16b9de2"
+FORMAL_STAMP = os.environ.get("DYAN_FORMAL_STAMP", "c52b4c8")
+RUN_ROOT = ROOT / "results" / "formal" / FORMAL_STAMP
 FIG_DIR = ROOT / "report" / "figures"
 PREVIEW_DIR = ROOT / "temp_file" / "figure_previews"
 RUN_IDS = {
-    "main": "main_16b9de2",
-    "persistent": "persistent_16b9de2",
-    "binding": "binding_16b9de2",
-    "graph": "graph_16b9de2",
+    "main": f"main_{FORMAL_STAMP}",
+    "persistent": f"persistent_{FORMAL_STAMP}",
+    "binding": f"binding_{FORMAL_STAMP}",
+    "graph": f"graph_{FORMAL_STAMP}",
 }
 
 # 字体：中文正文用宋体，西文与数字用 Times New Roman，与报告正文一致。

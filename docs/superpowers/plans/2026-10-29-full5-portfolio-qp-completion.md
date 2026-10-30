@@ -1059,10 +1059,10 @@ formal_run_ids
 
 ### Task R4: 重新生成正式证据
 
-- [ ] 提交整改代码
-- [ ] 在集群运行完整 `cluster_validate.sh`
-- [ ] 对六个 run 执行严格 verifier 和 audit
-- [ ] 更新报告、复现附录、结果审计和状态
+- [x] 提交整改代码
+- [x] 在集群运行完整 `cluster_validate.sh`
+- [x] 对六个 run 执行严格 verifier 和 audit
+- [x] 更新报告、复现附录、结果审计和状态
 
 
 

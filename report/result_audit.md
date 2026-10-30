@@ -2,72 +2,77 @@
 
 更新时间：2026-10-30
 
-唯一有效正式批次为实验代码提交
-`16b9de2625848c5f550f0b275d76078b6d39683e` 产生的六个 run。完整环境、
-命令和字段映射见 [`../REPRODUCIBILITY.md`](../REPRODUCIBILITY.md)。
+当前唯一有效的正式批次来自实验代码提交
+`c52b4c8bd320fd480c51f38e833bbce2b52d417b`。六个 run 均使用 240 个月
+full5 solver 窗口，并通过严格 verifier 和跨批次 audit。完整环境、命令和
+字段映射见 [`../REPRODUCIBILITY.md`](../REPRODUCIBILITY.md)。
 
-## 1. 可进入报告的结果
+## 1. 正式 run
 
 | run id | 报告用途 | 验证状态 |
 |---|---|---|
-| `conformance_16b9de2` | 五约束模型小规模一致性 | 严格 verifier 通过 |
-| `main_16b9de2` | MOSEK、原始 cuOSQP、改进 cuOSQP 主对比 | 严格 verifier 通过 |
-| `persistent_16b9de2` | sequential/persistent launch 消融 | 严格 verifier 与 audit 通过 |
-| `multiperiod_16b9de2` | `N=1/3` 多期一致性 | 严格 verifier 与 audit 通过 |
-| `binding_16b9de2` | cut-required 实例的 exact constraint generation | 严格 verifier 与 audit 通过 |
-| `graph_16b9de2` | CUDA Graph replay 消融 | 严格 verifier 与 audit 通过 |
+| `conformance_c52b4c8` | 五约束小规模一致性 | strict verifier 通过 |
+| `main_c52b4c8` | MOSEK、原始 cuOSQP、改进 cuOSQP | strict verifier 通过 |
+| `persistent_c52b4c8` | sequential/persistent 消融 | verifier 与 audit 通过 |
+| `multiperiod_c52b4c8` | `N=1/3` 多期一致性 | verifier 与 audit 通过 |
+| `binding_c52b4c8` | cut-required constraint generation | verifier 与 audit 通过 |
+| `graph_c52b4c8` | CUDA Graph replay | verifier 与 audit 通过 |
 
-本地快照位于 `results/formal/16b9de2/`，不进入 Git。跨批次审计为
-`cluster_audit_16b9de2.md`。
+本地快照：`results/formal/c52b4c8/`，不进入 Git。
 
-## 2. 报告必须保留的负结果
+## 2. 主实例结果
 
-- 主实例原始 cuOSQP 在 20,000 次迭代后状态为
-  `maximum iterations reached`；
-- 原始 cuOSQP 的有效运行数为 `0/1`，最大 violation
-  `1.158e+04`，相对 gap `5.849e+03`；
-- 因此 `131.6163 s` 只表示失败前的运行时长，不能用于声明速度或质量；
-- 时间结论必须保留有效运行数、失败数和 95% CI；
-- shared-node 单批次时间差不能写成稳定 wall-clock 加速。
-
-## 3. 当前正式数值
-
-主实例 `n=1000, N=1`：
+`n=1000,N=1,months=240`：
 
 | 方法 | 有效运行 | 时间 | violation | 相对 gap |
 |---|---:|---:|---:|---:|
-| MOSEK | 10/10 | `43.238615 s` | `6.301e-15` | 0 |
-| 原始 cuOSQP | 0/1 | `131.6163 s` | `1.158e+04` | `5.849e+03` |
-| 改进 cuOSQP | 10/10 | `2.145654 s` | `2.287e-14` | `7.511e-09` |
+| MOSEK | 10/10 | `51.075743 s` | `2.455e-08` | 0 |
+| 原始 cuOSQP | 0/1 | `143.9759 s` | `2.449e+03` | `3.910e+03` |
+| 改进 cuOSQP | 10/10 | `1.911757 s` | `1.421e-14` | `2.820e-06` |
+
+95% 区间使用 Student t：
+
+- MOSEK：`[48.185637, 53.965849]`；
+- 改进 cuOSQP：`[1.661835, 2.161679]`；
+- 观测均值比：`26.72`，端点比值范围 `[22.29, 32.47]`；
+- 该范围不是配对 A/B CI，不能写成跨环境稳定加速。
+
+原始 cuOSQP 仍是 `max_iter` 无效解，必须保留在表和图中。
+
+## 3. 执行布局
 
 两轮 constraint generation 累计：
 
-- sequential launch `302,640`；
-- persistent block launch `660`；
-- CUDA Graph replay `66`，图内仍执行 `302,640` 个 halfspace 节点。
+- sequential halfspace launch `242,400`；
+- persistent block launch `600`；
+- CUDA Graph replay `60`；
+- Graph 图内 halfspace 节点数仍为 `242,400`。
 
-## 4. Binding 判定
+该批次 solver-process 时间：
 
-`cut_required` 只表示在移除完整 downside group (5) 后得到的 relaxed MOSEK
-解上，至少一条原始 downside 行满足 `slack < -active_tol`。
+- sequential `3.198260 s`；
+- persistent `3.284822 s`；
+- Graph `3.127934 s`。
 
-- `active` 和 `near_active` 不能代替 `violated`；
-- `cut_required` 不等于 wall-clock speedup；
-- 两个正式 binding 实例的 cut fraction 均为 `0.4`；
-- `N=1` 第 0 轮违反 8 行，加入 8 行后第 1 轮违反 0 行；
-- `N=3` 第 0 轮违反 24 行，加入 24 行后第 1 轮违反 0 行。
+这些是单批次观测，不作为稳定 wall-clock 加速。
 
-## 5. 历史材料效力
+## 4. Binding 与多期
 
-- 旧 `d94d6d4` 批次不能作为当前证据；
-- `283b1c6` 的 main 批次因 slack 分解 residual 固定为 `2e-4` 而无效；
-- `6efde7c` 的 Graph profile 缺少 `sweeps`，不能进入最终报告；
-- 历史批次只用于解释问题演进，不替换正式结果。
+两个 binding 实例的 cut fraction 均为 `0.4`：
 
-## 6. 复现图表
+- `N=1`：第 0 轮违反 8 行，加入 8 行后第 1 轮违反 0；
+- `N=3`：第 0 轮违反 24 行，加入 24 行后第 1 轮违反 0；
+- 两档最大 violation 均为 `3.015e-08`。
 
-```bash
-python scripts/plot_report_figures.py
-```
+多期 `N=1/3` 都通过精度门禁，新增 downside 行均为 0，只支持模型与运行
+链路一致性。
 
-脚本只读取 `results/formal/16b9de2/`。PDF/SVG 与正文 PDF 不纳入 Git。
+## 5. 证据规则
+
+- 报告数字只来自 `c52b4c8` 的六个正式 run；
+- `months=240` 在 raw CSV 和 canonical comparison 中记录并校验；
+- CI 使用 `t.ppf(0.975, runs-1)`；
+- verifier 对六类正式 profile 使用静态 required-step 映射；
+- 原始 cuOSQP 的失败样本不能删除；
+- 旧 `16b9de2` 批次因 120 个月窗口和旧 CI 方法退为历史；
+- PDF、实验图和 results 快照不进入 Git。

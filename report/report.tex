@@ -103,12 +103,12 @@ downside 耦合约束。显式展开后，问题仍保持稀疏的局部变量�
 
 主实例 $n=1000,N=1$ 有 1,002,000 个变量、1,505,503 条约束和 5,007,000 个
 $A$ 非零元。原始 cuOSQP 在 20,000 次迭代后仍给出最大违反量
-$1.158\times10^4$，没有形成有效解。加入 slack 同步和结构化执行后，改进
-cuOSQP 的 10 次运行全部收敛，均值为 $2.145654$ s，最大违反量
-$2.287\times10^{-14}$，相对 MOSEK 的目标 gap 为 $7.511\times10^{-9}$；
-同一批次的 MOSEK 10 次均值为 $43.238615$ s。两轮约束生成中，persistent
-路径把 halfspace kernel launch 从 $302\,640$ 降到 $660$，CUDA Graph 把
-host 侧调用压到 $66$ 次 replay，图内节点数仍为 $302\,640$。共享节点上的
+$2.449\times10^3$，没有形成有效解。加入 slack 同步和结构化执行后，改进
+cuOSQP 的 10 次运行全部收敛，均值为 $1.911757$ s，最大违反量
+$1.421\times10^{-14}$，相对 MOSEK 的目标 gap 为 $2.820\times10^{-6}$；
+同一批次的 MOSEK 10 次均值为 $51.075743$ s。两轮约束生成中，persistent
+路径把 halfspace kernel launch 从 $242\,400$ 降到 $600$，CUDA Graph 把
+host 侧调用压到 $60$ 次 replay，图内节点数仍为 $242\,400$。共享节点上的
 单批次时间差异只作为实测记录，本文不据此声明稳定 wall-clock 加速。
 
 在 $n=20$ 的 cut-required 实例上，约束生成在第 0 轮分别发现 8 和 24 条
@@ -482,7 +482,8 @@ MOSEK 路径直接接收 lifted QP 的稀疏矩阵 \cite{mosek}。建模步骤�
         violation 与 $s/q$ 分解残差。
 \end{enumerate}
 
-引用求解使用 1 次 warm-up 后 10 次独立优化，报告均值和 95\% CI。MOSEK
+引用求解使用 1 次 warm-up 后 10 次独立优化，报告均值和 Student t
+95\% CI。MOSEK
 只用于参考解与模型一致性检查；它的时间包含 Python 建模和 MOSEK
 interior-point 求解，和 cuOSQP 的 solver-process 时间分开标记。
 
@@ -580,10 +581,10 @@ violation $10^{-5}$、相对 gap $10^{-4}$。同一实例的 MOSEK 解作为参�
 \toprule
 方法 & 状态 & 有效运行 & 时间 (s) & violation / gap \\
 \midrule
-MOSEK & optimal & 10/10 & $43.238615$ &
-$6.301\times10^{-15}$ / 0 \\
-原始 cuOSQP & max\_iter & 0/1 & $131.6163$ &
-$1.158\times10^{4}$ / $5.849\times10^{3}$ \\
+MOSEK & optimal & 10/10 & $51.075743$ &
+$2.455\times10^{-8}$ / 0 \\
+原始 cuOSQP & max\_iter & 0/1 & $143.9759$ &
+$2.449\times10^{3}$ / $3.910\times10^{3}$ \\
 \bottomrule
 \end{tabular}
 \caption{$n=1000,N=1$ 主实例上原始 cuOSQP 与 MOSEK 的结果。原始 cuOSQP
@@ -592,14 +593,14 @@ $1.158\times10^{4}$ / $5.849\times10^{3}$ \\
 \end{table}
 
 原始 cuOSQP 在第 20,000 次迭代结束时的原目标值为
-$4.093636633\times10^3$，相对 MOSEK 参考的 gap 为
-$5.849\times10^3$，最大约束违反量为 $1.158\times10^4$。这些数值说明
+$2.736175866\times10^3$，相对 MOSEK 参考的 gap 为
+$3.910\times10^3$，最大约束违反量为 $2.449\times10^3$。这些数值说明
 求解器没有接近参考解；把它和 MOSEK 的 43.24 s 直接相除不能得到有意义的
 加速比，因为两个算法在表中完成的不是同一个精度目标。
 
 失败路径本身仍然可比较：MOSEK 在 10 次有效运行中均得到
-$6.301\times10^{-15}$ 的 violation；原始 cuOSQP 的一次运行在达到迭代上限
-时，violation 比验收门限高九个数量级。表~\ref{tab:original-baseline}
+$2.455\times10^{-8}$ 的 violation；原始 cuOSQP 的一次运行在达到迭代上限
+时，violation 比验收门限高八个数量级。表~\ref{tab:original-baseline}
 因此只支持“原始全量导出无法求解该实例”，不支持“MOSEK 比 cuOSQP 慢”。
 
 \section{失效原因分析}
@@ -623,8 +624,7 @@ $6.301\times10^{-15}$ 的 violation；原始 cuOSQP 的一次运行在达到迭�
 path slack 同时参与 $s^+-s^-=w-v$、path-L1 预算和 downside 行。
 顺序 halfspace 投影把 $s^\pm$ 裁剪到非负后，可能留下
 $s^+=s^-=0$，而 $w-v$ 仍为负；下一轮没有核函数重新建立该分解。
-在主实例 round 0 中，这一残差固定在 $2.0\times10^{-4}$，使 equality
-residual 不再下降。
+在早期无效诊断批次中，该残差曾停止下降；正式批次通过后续分解同步修复。
 
 该残差不能靠放宽容差解决。只要最终 $x$ 的 $s/q$ 不满足精确非负分解，$w$
 即使满足全局预算，也不能代表 lifted QP 的可行点。修复必须放在每次
@@ -650,9 +650,8 @@ s^+&=a,\quad s^-=b,
 \end{align}
 pair 块使用同样的 $w_i-w_j$ 正负部重建。该操作保持
 $s^+-s^-=w-v$ 和 $s^\pm\ge0$ 同时成立，并把下一轮 equality projection
-的输入重新放回可行分解面。修复后，round 0 的 $2\times10^{-4}$ 固定残差
-消失，round 1 在 1,000 条 downside 行加入后达到
-$1.421\times10^{-14}$ 的最大 violation。
+的输入重新放回可行分解面。修复后，round 0 的分解残差不再停滞，round 1
+在 1,000 条 downside 行加入后达到 $2.287\times10^{-14}$ 的最大 violation。
 
 \subsection{排序-前缀和 row evaluation}
 
@@ -870,7 +869,7 @@ Jacobi、POCS、采样 projection 或修正 row 跳过策略，必须新增算�
 
 \section{改进结果与对比}
 
-本章只使用提交 \texttt{16b9de2} 的六个正式 run。所有表格中的时间都标明
+本章只使用提交 \texttt{c52b4c8} 的六个正式 run。所有表格中的时间都标明
 有效运行数；确定性 launch/replay 计数与 wall-clock 时间分开解释。完整
 命令、二进制哈希、run id 和字段映射见仓库的 \texttt{REPRODUCIBILITY.md}。
 
@@ -913,7 +912,7 @@ binding 实例共享同一五约束构造器，仅改变 $n,N$、预算和 seed�
 \end{itemize}
 
 求解时间受共享节点负载影响。主实例的 MOSEK 与改进 cuOSQP 各运行 10 次，
-报告均值和 95\% CI；persistent 与 Graph 消融各只有一个同批次对照，
+报告均值和 Student t 95\% CI；persistent 与 Graph 消融各只有一个同批次对照，
 因此只报告本次观测时间，不把单批次差异外推为稳定加速。若需要效率结论，
 必须使用相同负载条件下交替重复的受控 A/B 计时。
 
@@ -938,14 +937,14 @@ $n=1000,N=1$ 的三方法结果见表~\ref{tab:main-comparison}。
 \toprule
 方法 & 状态 & 有效/请求 & 时间 (s) & 相对 gap & 最大 violation \\
 \midrule
-MOSEK & optimal & 10/10 & $43.238615$ & 0 & $6.301\times10^{-15}$ \\
-原始 cuOSQP & max\_iter & 0/1 & $131.6163$ & $5.849\times10^{3}$ & $1.158\times10^{4}$ \\
-改进 cuOSQP & converged & 10/10 & $2.145654$ & $7.511\times10^{-9}$ & $2.287\times10^{-14}$ \\
+MOSEK & optimal & 10/10 & $51.075743$ & 0 & $2.455\times10^{-8}$ \\
+原始 cuOSQP & max\_iter & 0/1 & $143.9759$ & $3.910\times10^{3}$ & $2.449\times10^{3}$ \\
+改进 cuOSQP & converged & 10/10 & $1.911757$ & $2.820\times10^{-6}$ & $1.421\times10^{-14}$ \\
 \bottomrule
 \end{tabular}
 \caption{$n=1000,N=1$ 主实例的三方法对比。原始 cuOSQP 没有通过精度门禁；
-改进 cuOSQP 的时间为 10 次均值，MOSEK 的 95\% CI 为
-$[42.857233,43.619997]$，改进方法为 $[2.139969,2.151339]$。}
+改进 cuOSQP 的时间为 10 次均值，MOSEK 的 Student t 95\% CI 为
+$[48.185637,53.965849]$，改进方法为 $[1.661835,2.161679]$。}
 \label{tab:main-comparison}
 \end{table}
 
@@ -958,12 +957,13 @@ $[42.857233,43.619997]$，改进方法为 $[2.139969,2.151339]$。}
 \label{fig:main-comparison}
 \end{figure}
 
-改进 cuOSQP 的原目标值为 $-0.6999959413$，MOSEK 为 $-0.6999959360$；
-两者的差落在报告精度内。10 次运行时间比在同一批次的上下界为
-$19.9$--$20.4$，中心值为 $20.15$。该比值说明在本实例、本套 double
+改进 cuOSQP 的原目标值为 $-0.6999960009$，MOSEK 为 $-0.6999940269$；
+两者差对应的相对 gap 为 $2.820\times10^{-6}$，在统一门限内。10 次运行
+时间比在同一批次的上下界为
+$22.29$--$32.47$，中心值为 $26.72$。该比值说明在本实例、本套 double
 二进制和本批次条件下，改进路径比 MOSEK 参考求解快约一个数量级；由于
 两者没有交替执行，且共享节点负载未受控，本文不把它写成跨环境保证。
-原始 cuOSQP 的 131.62 s 不参与时间比：它没有求出有效解。
+原始 cuOSQP 的 143.98 s 不参与时间比：它没有求出有效解。
 
 \subsection{结构化行执行的 launch 次数对照}
 \label{sec:launch}
@@ -978,14 +978,14 @@ sweep 的对照，图~\ref{fig:launch} 给出同一数据的图形表示。
 \toprule
 指标 & 逐行 launch & persistent sweep \\
 \midrule
-两轮 sweep 总数 & 660 & 660 \\
-halfspace kernel launches & 302\,640 & 660 \\
-launches / sweeps & 458.545 & 1 \\
-solver 进程时间 (s) & 3.789806 & 3.611897 \\
-sweep stream 时间 (s) & 2.827 & 2.664 \\
-原目标值 & $-0.6999959413$ & $-0.6999959413$ \\
-相对 MOSEK gap & $5.258\times10^{-9}$ & $5.258\times10^{-9}$ \\
-最大违反量 & $1.421\times10^{-14}$ & $1.421\times10^{-14}$ \\
+两轮 sweep 总数 & 600 & 600 \\
+halfspace kernel launches & 242\,400 & 600 \\
+launches / sweeps & 404 & 1 \\
+solver 进程时间 (s) & 3.198260 & 3.284822 \\
+sweep stream 时间 (s) & 2.372 & 2.454 \\
+原目标值 & $-0.6999960009$ & $-0.6999960009$ \\
+相对 MOSEK gap & $1.974\times10^{-6}$ & $1.974\times10^{-6}$ \\
+最大违反量 & $2.287\times10^{-14}$ & $2.287\times10^{-14}$ \\
 最终加入 downside 行数 & 1000 & 1000 \\
 最终违反 downside 行数 & 0 & 0 \\
 \bottomrule
@@ -1000,26 +1000,26 @@ sweep stream 时间 (s) & 2.827 & 2.664 \\
 \centering
 \includegraphics[width=0.92\linewidth]{figures/fig_launch_count}
 \caption{host 侧启动 / 重放调用次数。左侧为线性坐标，右侧为对数坐标：
-两轮中逐行路径为 $302\,640$ 次 halfspace kernel launch，persistent
-路径为 $660$ 次 block launch，CUDA Graph 为 $66$ 次 replay。第三根柱
-计数的是 replay，图内仍执行 $302\,640$ 个 halfspace 节点。}
+两轮中逐行路径为 $242\,400$ 次 halfspace kernel launch，persistent
+路径为 $600$ 次 block launch，CUDA Graph 为 $60$ 次 replay。第三根柱
+计数的是 replay，图内仍执行 $242\,400$ 个 halfspace 节点。}
 \label{fig:launch}
 \end{figure}
 
 三点需要同时说明。第一，launch 不变量成立：round 0 从
-$1\,440$ 次降到 $360$ 次，round 1 从 $301\,200$ 次降到 $300$ 次，合计
-$302\,640$ 次对 $660$ 次。第二，两条路径的目标值、gap 与 violation
+$1\,440$ 次降到 $360$ 次，round 1 从 $240\,960$ 次降到 $240$ 次，合计
+$242\,400$ 次对 $600$ 次。第二，两条路径的目标值、gap 与 violation
 在浮点精度内一致，persistent sweep 没有用近似投影替换顺序 Dykstra。
-第三，solver-process 时间分别为 $3.789806$ s 和 $3.611897$ s，本批次
-观测比值为 $1.049$；单个同批次对照不足以声明稳定加速。
+第三，solver-process 时间分别为 $3.198260$ s 和 $3.284822$ s，本批次
+观测比值为 $0.974$；单个同批次对照不足以声明稳定加速。
 
 \subsection{阶段时间分解}
 \label{sec:phases}
 
 图~\ref{fig:phase} 给出同一实例两轮的阶段时间累计。逐行路径中，
-pair-L1 预算行耗时 $0.69$ s，downside 行 $1.65$ s，可行性检查
-$0.39$ s；persistent 路径把逐行 halfspace 工作合并为一个
-$2.18$ s 的 sweep 计时桶。两条路径的等式、盒投影、非负投影和检查
+pair-L1 预算行耗时 $0.63$ s，downside 行 $1.31$ s，可行性检查
+$0.35$ s；persistent 路径把逐行 halfspace 工作合并为一个
+$1.98$ s 的 sweep 计时桶。两条路径的等式、盒投影、非负投影和检查
 时间接近，说明变化集中在 halfspace 执行边界。
 
 \begin{figure}[H]
@@ -1028,24 +1028,24 @@ $2.18$ s 的 sweep 计时桶。两条路径的等式、盒投影、非负投影�
 \caption{$n=1000$、$N=1$ 实例的阶段时间分解。两种执行方式把同一份工作
 计入不同的计时器：逐行路径把 halfspace 工作拆进路径 L1、pair L1
 与 downside 行三个桶，persistent 路径用一个整段 sweep 桶取代它们。
-图例中的总数分别为 $2.83$ s 与 $2.66$ s；这是单批次观测，不作稳定
-时间收益结论。}
+图例中的总数由新快照动态计算；这是单批次观测，不作稳定时间收益结论。}
 \label{fig:phase}
 \end{figure}
 
-该分解说明 launch 合并不能单独支配总时间。sweep stream 为 $2.827$ s
-与 $2.664$ s，profile solver wall 为 $3.060$ s 与 $2.899$ s；剩余时间
+该分解说明 launch 合并不能单独支配总时间。sweep stream 为 $2.372$ s
+与 $2.454$ s，profile solver wall 为 $2.601$ s 与 $2.688$ s；剩余时间
 来自等式、检查等阶段。pair 长行和 downside 聚合仍是主要工作，host
 调用数不能代表这部分成本。
 
 \subsection{约束生成：真正 binding 的实例}
 \label{sec:binding}
 
-$n=1000$ 实例上 downside 行在容差内没有违反（表~\ref{tab:persistent}），
-该情形只验证了约束生成在 inactive 行上的行为。为检验 downside 行真正
-起作用时的闭环，先用 MOSEK 扫描 8 个候选实例，全部被判为 cut-required，
-即去掉 downside 行会改变最优解；表~\ref{tab:binding} 给出选中实例的
-逐轮结果。
+$n=1000$ 实例在最终轮没有 downside 违反（表~\ref{tab:persistent}），
+但 round 0 曾违反全部 1,000 条 downside 行，最终把 1,000 行全部加入
+active set。该实例检验的是全量 downside 行进入后的求解与执行布局；
+inactive-only 行为不能由它单独说明。为检验较小 active set 的闭合过程，
+再用 MOSEK 扫描 8 个候选实例，全部被判为 cut-required，即去掉 downside
+行会改变最优解；表~\ref{tab:binding} 给出选中实例的逐轮结果。
 
 \begin{table}[H]
 \centering
@@ -1057,15 +1057,15 @@ $n=1000$ 实例上 downside 行在容差内没有违反（表~\ref{tab:persisten
 完整 halfspaces & 24 & 148 \\
 第 0 轮导出 halfspaces & 4 & 88 \\
 第 0 轮新增 downside 行 & 8 & 24 \\
-第 0 轮 solver 时间 (s) & 7.510 & 46.238 \\
+第 0 轮 solver 时间 (s) & 8.162 & 44.514 \\
 第 1 轮导出 halfspaces & 12 & 112 \\
-第 1 轮 solver 时间 (s) & 2.893 & 14.462 \\
+第 1 轮 solver 时间 (s) & 3.616 & 14.451 \\
 第 1 轮违反行数 & 0 & 0 \\
 最终新增 downside 行数 & 8 & 24 \\
-两轮 solver 进程时间 (s) & 10.403 & 60.700 \\
-MOSEK 目标值 & $-1.174697684$ & $-3.524093055$ \\
-目标值 & $-1.174698484$ & $-3.524095453$ \\
-相对 gap & $6.808\times10^{-7}$ & $6.805\times10^{-7}$ \\
+两轮 solver 进程时间 (s) & 11.778 & 58.965 \\
+MOSEK 目标值 & $-1.174714117$ & $-3.524142350$ \\
+目标值 & $-1.174714916$ & $-3.524144749$ \\
+相对 gap & $6.806\times10^{-7}$ & $6.808\times10^{-7}$ \\
 最大违反量 & $3.015\times10^{-8}$ & $3.015\times10^{-8}$ \\
 \bottomrule
 \end{tabular}
@@ -1110,11 +1110,11 @@ $3.015\times10^{-8}$，约为验收门限的 30\%。
 指标 & $N=1$ & $N=3$ \\
 \midrule
 导出 halfspaces / 完整 halfspaces & 4 / 104 & 408 / 708 \\
-solver 进程时间 (s) & 0.280229 & 0.408036 \\
-目标值 & $-0.849949388878$ & $-2.549848162778$ \\
-MOSEK 目标值 & $-0.849949389233$ & $-2.549848282961$ \\
-相对 gap & $3.548\times10^{-10}$ & $4.713\times10^{-8}$ \\
-最大违反量 & $1.443\times10^{-15}$ & 0 \\
+solver 进程时间 (s) & 0.218053 & 0.364333 \\
+目标值 & $-0.849950450709$ & $-2.549851348350$ \\
+MOSEK 目标值 & $-0.849950451012$ & $-2.549851479048$ \\
+相对 gap & $3.035\times10^{-10}$ & $5.126\times10^{-8}$ \\
+最大违反量 & 0 & $9.326\times10^{-15}$ \\
 新增 downside 行数 & 0 & 0 \\
 容差内 near-active downside 行数 & 0 & 0 \\
 \bottomrule
@@ -1126,8 +1126,8 @@ binding downside 性能不在该实验范围内。}
 \end{table}
 
 三点说明。第一，$N=3$ 的全局权重上界按 $B_N=NB$ 缩放为 $2.7$，避免与
-逐资产累计权重约束发生人为冲突。第二，求解时间从 $0.280229$ s 增至
-$0.408036$ s，但该实验只有单个随机种子和两个时期档，不能据此推断多期
+逐资产累计权重约束发生人为冲突。第二，求解时间从 $0.218053$ s 增至
+$0.364333$ s，但该实验只有单个随机种子和两个时期档，不能据此推断多期
 速度或经济收益。第三，两档的新增 downside 行数均为 $0$；本实验验证
 多期模型与运行链路的一致性，binding downside 性能不在其范围内。
 
@@ -1145,25 +1145,25 @@ $0.408036$ s，但该实验只有单个随机种子和两个时期档，不能�
 \toprule
 指标 & 逐行 launch & CUDA Graph 重放 \\
 \midrule
-host 侧启动 / replay 调用次数 & 302\,640 & 66 \\
-图内 halfspace 节点数 & 302\,640 & 302\,640 \\
+host 侧启动 / replay 调用次数 & 242\,400 & 60 \\
+图内 halfspace 节点数 & 242\,400 & 242\,400 \\
 每个 replay 覆盖的 sweep 数 & -- & 10 \\
-solver 进程时间 (s) & 4.851121 & 3.569506 \\
-求解器 wall time（profiling, s） & 4.252 & 2.869 \\
-原目标值 & $-0.6999959413$ & $-0.6999959413$ \\
-相对 MOSEK gap & $5.258\times10^{-9}$ & $5.258\times10^{-9}$ \\
-最大违反量 & $1.421\times10^{-14}$ & $1.421\times10^{-14}$ \\
+solver 进程时间 (s) & 3.246332 & 3.127934 \\
+求解器 wall time（profiling, s） & 2.605 & 2.451 \\
+原目标值 & $-0.6999960009$ & $-0.6999960009$ \\
+相对 MOSEK gap & $1.974\times10^{-6}$ & $1.974\times10^{-6}$ \\
+最大违反量 & $2.287\times10^{-14}$ & $2.287\times10^{-14}$ \\
 \bottomrule
 \end{tabular}
 \caption{$n=1000$、$N=1$ 实例上逐行 launch 与 CUDA Graph 重放的对照。
-$66$ 个 replay 各覆盖 $10$ 个 sweep，对应 $660$ 个 sweep，
+$60$ 个 replay 各覆盖 $10$ 个 sweep，对应 $600$ 个 sweep，
 与逐行路径的 sweep 数一致。}
 \label{tab:graph}
 \end{table}
 
-CUDA Graph 把 host 侧调用从 $302\,640$ 次合并为 $66$ 次 replay，但图内
-仍包含 $302\,640$ 个 halfspace 节点。该批次 solver-process 时间为
-$4.851121$ s 与 $3.569506$ s，Graph 路径较低；由于只有一组同批次对照，
+CUDA Graph 把 host 侧调用从 $242\,400$ 次合并为 $60$ 次 replay，但图内
+仍包含 $242\,400$ 个 halfspace 节点。该批次 solver-process 时间为
+$3.246332$ s 与 $3.127934$ s，Graph 路径较低；由于只有一组同批次对照，
 且节点负载没有受控，本文不把该差值写成稳定加速。目标值、gap 和 violation
 一致，说明图捕获没有改变投影语义。
 
@@ -1175,13 +1175,13 @@ $4.851121$ s 与 $3.569506$ s，Graph 路径较低；由于只有一组同批次
         形成一致运行链路：六个正式 run 共享同一提交与实例协议，并通过
         manifest、严格 verifier 和跨批次 audit；
   \item 原始 cuOSQP 在主实例上达到 20,000 次迭代上限，有效运行 0/1，
-        violation 为 $1.158\times10^4$；改进 cuOSQP 的 10 次运行全部收敛，
-        violation $2.287\times10^{-14}$，gap $7.511\times10^{-9}$；
+        violation 为 $2.449\times10^3$；改进 cuOSQP 的 10 次运行全部收敛，
+        violation $1.421\times10^{-14}$，gap $2.820\times10^{-6}$；
   \item 在 cut-required 实例上，约束生成完成了“发现违反 $\to$ 加入
         downside 行 $\to$ 重解 $\to$ 违反归零”的闭环，第 1 轮的违反行数
         由 $8$ / $24$ 降为 $0$；
-  \item 两轮累计的 halfspace launch 从 $302\,640$ 降到 $660$；CUDA Graph
-        把 host 侧调用降到 $66$ 次 replay，图内节点数仍为 $302\,640$。
+  \item 两轮累计的 halfspace launch 从 $242\,400$ 降到 $600$；CUDA Graph
+        把 host 侧调用降到 $60$ 次 replay，图内节点数仍为 $242\,400$。
         单批次时间有差异，但不足以声明稳定 wall-clock 加速；
   \item 多期 $N=3$ 与单期 $N=1$ 都通过统一精度门禁，但两档都不需要导出
         downside 行，因此该实验只支持模型与运行链路的一致性。
@@ -1194,8 +1194,8 @@ $4.851121$ s 与 $3.569506$ s，Graph 路径较低；由于只有一组同批次
         问题的加速结论；
   \item 当前 persistent 与 CUDA Graph 都是单 GPU 执行方式改变，
         不是多 GPU 并行化；
-  \item 两轮累计的 halfspace launch 从 $302\,640$ 降到 $660$，Graph
-        replay 为 $66$ 次且图内仍有 $302\,640$ 个节点；这些计数可复现，
+  \item 两轮累计的 halfspace launch 从 $242\,400$ 降到 $600$，Graph
+        replay 为 $60$ 次且图内仍有 $242\,400$ 个节点；这些计数可复现，
         但同批次时间只有一次 A/B，没有交替重复，不能外推为稳定加速；
   \item 主对比的 structured cuOSQP 求解 1,004 条完整 halfspace，不覆盖
         binding downside 的运行时行为；binding 实验补上了这一闭环，但规模
@@ -1226,22 +1226,22 @@ $4.851121$ s 与 $3.569506$ s，Graph 路径较低；由于只有一组同批次
 的稀疏 ADMM 基础和原始五约束语义，并建立了从 Python 模型、FUL8 二进制、
 行元数据、二进制 row plan、CUDA profiling 到运行审计结果的可复现链。
 关键修复是每次耦合 halfspace 投影后同步 $s^\pm,q^\pm$ 的非负分解。
-修复前共享 slack 被裁剪为零，使 equality residual 在主实例 round 0
-固定为 $2.0\times10^{-4}$；修复后 round 1 的最大 violation 为
-$1.421\times10^{-14}$。
+修复前共享 slack 被裁剪为零，equality residual 在早期诊断批次中停止
+下降；正式批次修复后 round 1 的最大 violation 为
+$2.287\times10^{-14}$。
 
 原始 cuOSQP 在主实例上有效运行 0/1，20,000 次迭代后 violation 为
-$1.158\times10^4$、相对 gap 为 $5.849\times10^3$。改进 cuOSQP 的 10 次
-运行全部收敛，均值 $2.145654$ s，violation $2.287\times10^{-14}$，
-相对 gap $7.511\times10^{-9}$。同一批次 MOSEK 的 10 次均值为
-$43.238615$ s，观测时间比中心值 $20.15$；该比值有正式 manifest 支撑，
+$2.449\times10^3$、相对 gap 为 $3.910\times10^3$。改进 cuOSQP 的 10 次
+运行全部收敛，均值 $1.911757$ s，violation $1.421\times10^{-14}$，
+相对 gap $2.820\times10^{-6}$。同一批次 MOSEK 的 10 次均值为
+$51.075743$ s，观测时间比中心值 $26.72$；该比值有正式 manifest 支撑，
 但计时未做交替 A/B，因此只适用于当前共享节点批次。
 
-两轮约束生成中，halfspace launch 从 $302\,640$ 降到 $660$；CUDA Graph
-把 host 侧调用降到 $66$ 次 replay，图内节点数仍为 $302\,640$。三种执行
+两轮约束生成中，halfspace launch 从 $242\,400$ 降到 $600$；CUDA Graph
+把 host 侧调用降到 $60$ 次 replay，图内节点数仍为 $242\,400$。三种执行
 路径的原目标值、gap 与 violation 一致，说明执行布局改动保持了投影语义。
-本批次 solver-process 时间为 sequential $3.789806$ s、persistent
-$3.611897$ s、Graph $3.569506$ s，仍需受控重复实验才能形成稳定时间结论。
+本批次 solver-process 时间为 sequential $3.198260$ s、persistent
+$3.284822$ s、Graph $3.127934$ s，仍需受控重复实验才能形成稳定时间结论。
 
 约束生成方面，$n=20$ 的 cut-required 实例完成了“完整检查 $\to$ 加入
 downside 行 $\to$ 重解 $\to$ 违反归零”的闭环：第 0 轮发现 $8$ / $24$

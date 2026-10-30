@@ -36,12 +36,12 @@ cd ..
 python scripts/plot_report_figures.py
 ```
 
-该脚本读取 `results/formal/16b9de2/` 下六个已验证 run，不需要 GPU，也不
+该脚本默认读取 `results/formal/c52b4c8/` 下六个已验证 run，不需要 GPU，也不
 需要重新求解。图内标签使用中文字体和 Arial，方法名保留英文；PDF/SVG 是
 正式矢量产物，PNG 只写到忽略目录做视觉检查。
 
 图 PDF 与正文 PDF 不纳入 Git：克隆仓库后需要先把集群正式运行结果复制到
-`results/formal/16b9de2/`，再运行上面的脚本生成图，最后执行 `xelatex`
+`results/formal/c52b4c8/`，再运行上面的脚本生成图，最后执行 `xelatex`
 编译正文。归档运行结果目录同样不在仓库内。
 
 ## 论文数字的来源

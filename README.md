@@ -49,7 +49,7 @@ Windows 支持 CPU 构建和 Python 测试；CUDA 构建按当前 CUDA toolkit �
 不进入正式性能结论。
 
 当前正式结果对应实验代码提交
-`16b9de2625848c5f550f0b275d76078b6d39683e`。实际运行环境如下：
+`c52b4c8bd320fd480c51f38e833bbce2b52d417b`。实际运行环境如下：
 
 | 项目 | 版本/配置 |
 |---|---|
@@ -75,8 +75,8 @@ conda activate dyan
 FORMAL=1 RUN_ROOT="$HOME/runs/dyan" bash scripts/cluster_validate.sh "$PWD" 0
 ```
 
-run id 为 `conformance_16b9de2`、`main_16b9de2`、`persistent_16b9de2`、
-`multiperiod_16b9de2`、`binding_16b9de2` 和 `graph_16b9de2`。
+run id 为 `conformance_c52b4c8`、`main_c52b4c8`、`persistent_c52b4c8`、
+`multiperiod_c52b4c8`、`binding_c52b4c8` 和 `graph_c52b4c8`。
 
 首次使用需要创建一个独立的 Conda 环境：
 
@@ -218,16 +218,17 @@ python -m portfolio.benchmarks.full5_multigpu \
 
 完整五约束问题的结构化实现修复了共享 slack 的非负分解同步，使
 `s_plus-s_minus=w-v` 在 halfspace 投影后仍严格成立。主实例
-`n=1000, N=1` 的改进 cuOSQP 10 次均值为 `2.145654 s`，最大约束违反量
-`2.287e-14`，相对 MOSEK 目标 gap `7.511e-09`。原始 cuOSQP 在同一实例上
-达到 20,000 次迭代上限，耗时 `131.6163 s`，但 violation 为 `1.158e+04`、
-gap 为 `5.849e+03`，因此它不是有效解，不能用来支持速度结论。
+`n=1000, N=1`、240 个月窗口的改进 cuOSQP 10 次均值为 `1.911757 s`，
+最大约束违反量 `1.421e-14`，相对 MOSEK 目标 gap `2.820e-06`。原始
+cuOSQP 在同一实例上达到 20,000 次迭代上限，耗时 `143.9759 s`，但
+violation 为 `2.449e+03`、gap 为 `3.910e+03`，因此它不是有效解，不能
+用来支持速度结论。
 
 两轮 exact constraint generation 的累计结果中，sequential 路径有
-`302,640` 次 halfspace kernel launch，persistent block 路径有 `660` 次
-launch，CUDA Graph 路径有 `66` 次 replay；Graph 图内仍然执行相同的
-`302,640` 个 halfspace 节点。该批次 solver-process 时间为 sequential
-`3.789806 s`、persistent `3.611897 s`、Graph `3.569506 s`。这些测量来自
+`242,400` 次 halfspace kernel launch，persistent block 路径有 `600` 次
+launch，CUDA Graph 路径有 `60` 次 replay；Graph 图内仍然执行相同的
+`242,400` 个 halfspace 节点。该批次 solver-process 时间为 sequential
+`3.198260 s`、persistent `3.284822 s`、Graph `3.127934 s`。这些测量来自
 共享节点上的单批次，不构成稳定的 wall-clock 加速结论。
 
 普通基准可以覆盖 `compare_all.py` 的 `n<=1000`、`structure_scan.py` 的
@@ -242,7 +243,7 @@ launch，CUDA Graph 路径有 `66` 次 replay；Graph 图内仍然执行相同�
 python scripts/plot_report_figures.py
 ```
 
-脚本读取 `results/formal/16b9de2/` 下六个已验证 run 的 CSV/JSON，把
+脚本读取 `results/formal/c52b4c8/` 下六个已验证 run 的 CSV/JSON，把
 PDF/SVG 写入 `report/figures/`，并把仅供视觉检查的 PNG 预览写入
 `temp_file/figure_previews/`。图、PDF 和结果快照均不进入 Git。
 
