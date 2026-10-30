@@ -13,7 +13,7 @@
 | 正式实验代码提交 | `8923fc50bcb301873cb147c530ac687d1eb40ccc` |
 | 正式工作区状态 | clean，`git_dirty=false` |
 | 项目指纹 | `7c666092fb35664d1d543157aa08b9bf2df03d0a651c95bbde945674f97137c0` |
-| 集群外部 run root | `/home/zcq/runs/dyan` |
+| 集群外部 run root | `$HOME/runs/dyan` |
 | 本地验证快照 | `results/formal/8923fc5/`（被 `.gitignore` 排除） |
 
 `8923fc5` 是当前正式数值对应的求解代码提交。此后的报告和文档提交不改变

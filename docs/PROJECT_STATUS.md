@@ -93,7 +93,7 @@
 六个 run 均通过严格 verifier；跨批次 audit 为
 `cluster_audit_8923fc5.md`。
 
-外部 run root：`/home/zcq/runs/dyan`
+外部 run root：`$HOME/runs/dyan`
 
 本地快照：`results/formal/8923fc5/`，被 `.gitignore` 排除。
 
