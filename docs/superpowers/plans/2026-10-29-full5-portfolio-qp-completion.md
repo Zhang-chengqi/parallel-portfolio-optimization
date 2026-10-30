@@ -1072,6 +1072,6 @@ formal_run_ids
 - [x] 删除报告中的旧 MOSEK `43.24 s`
 - [x] 明确 MOSEK 与 cuOSQP 的计时范围不同，不再表述为同口径加速
 - [x] 记录 Windows Python/CUDA 工具链环境
-- [ ] 在新干净提交上重跑六个正式 run
-- [ ] 更新报告区间、结果审计、复现附录和状态
+- [x] 在新干净提交上重跑六个正式 run
+- [x] 更新报告区间、结果审计、复现附录和状态
 - [ ] 完成最终 PDF、GitHub 产物边界和严格 verifier 复核

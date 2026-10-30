@@ -8,7 +8,7 @@ Figure contract:
   Archetype: quantitative grid.
   Backend: Python/matplotlib only.
   Evidence: all rows come from the six strict-verified runs under
-  results/formal/16b9de2; no run is sampled or excluded.
+  results/formal/8923fc5; no run is sampled or excluded.
 
 Inputs are read from the archived formal run directory relative to the
 repository root. PDF/SVG are final vector outputs. PNG previews are written to
@@ -29,7 +29,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
 ROOT = Path(__file__).resolve().parents[1]
-FORMAL_STAMP = os.environ.get("DYAN_FORMAL_STAMP", "c52b4c8")
+FORMAL_STAMP = os.environ.get("DYAN_FORMAL_STAMP", "8923fc5")
 RUN_ROOT = ROOT / "results" / "formal" / FORMAL_STAMP
 FIG_DIR = ROOT / "report" / "figures"
 PREVIEW_DIR = ROOT / "temp_file" / "figure_previews"

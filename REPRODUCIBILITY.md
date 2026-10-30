@@ -10,28 +10,28 @@
 | 仓库 | `https://github.com/Zhang-chengqi/parallel-portfolio-optimization` |
 | 实现分支 | `codex/full5-completion` |
 | 项目基线 | `ab053f86457563c420e0b37747c1ed63590feeec` |
-| 正式实验代码提交 | `c52b4c8bd320fd480c51f38e833bbce2b52d417b` |
+| 正式实验代码提交 | `8923fc50bcb301873cb147c530ac687d1eb40ccc` |
 | 正式工作区状态 | clean，`git_dirty=false` |
-| 项目指纹 | `754082dd22931d5bcc7d2bc1f5b0e61e5a716ad8ff90436fbabe9ec2f56d6bc5` |
+| 项目指纹 | `7c666092fb35664d1d543157aa08b9bf2df03d0a651c95bbde945674f97137c0` |
 | 集群外部 run root | `/home/zcq/runs/dyan` |
-| 本地验证快照 | `results/formal/c52b4c8/`（被 `.gitignore` 排除） |
+| 本地验证快照 | `results/formal/8923fc5/`（被 `.gitignore` 排除） |
 
-`c52b4c8` 是当前正式数值对应的求解代码提交。此后的报告和文档提交不改变
+`8923fc5` 是当前正式数值对应的求解代码提交。此后的报告和文档提交不改变
 模型、CUDA 二进制或实验结果。复核时以 manifest 中的
-`git_commit=c52b4c8...` 为准。
+`git_commit=8923fc5...` 为准。
 
 ## 2. 正式实验批次
 
 | 用途 | run id | manifest |
 |---|---|---|
-| 小规模模型一致性 | `conformance_c52b4c8` | `conformance_c52b4c8/manifest.json` |
-| 主实例三方法对比 | `main_c52b4c8` | `main_c52b4c8/manifest.json` |
-| sequential/persistent 消融 | `persistent_c52b4c8` | `persistent_c52b4c8/manifest.json` |
-| 多期一致性 | `multiperiod_c52b4c8` | `multiperiod_c52b4c8/manifest.json` |
-| cut-required binding 实例 | `binding_c52b4c8` | `binding_c52b4c8/manifest.json` |
-| CUDA Graph 消融 | `graph_c52b4c8` | `graph_c52b4c8/manifest.json` |
+| 小规模模型一致性 | `conformance_8923fc5` | `conformance_8923fc5/manifest.json` |
+| 主实例三方法对比 | `main_8923fc5` | `main_8923fc5/manifest.json` |
+| sequential/persistent 消融 | `persistent_8923fc5` | `persistent_8923fc5/manifest.json` |
+| 多期一致性 | `multiperiod_8923fc5` | `multiperiod_8923fc5/manifest.json` |
+| cut-required binding 实例 | `binding_8923fc5` | `binding_8923fc5/manifest.json` |
+| CUDA Graph 消融 | `graph_8923fc5` | `graph_8923fc5/manifest.json` |
 
-跨批次审计为 `cluster_audit_c52b4c8.md`。六个 run 都包含
+跨批次审计为 `cluster_audit_8923fc5.md`。六个 run 都包含
 `manifest.json`、`state/*.json`、`portfolio/*.csv`、`portfolio/*.json`
 和 `logs/`。
 
@@ -61,7 +61,7 @@ toolkit 尽力兼容。正式性能结果只从上述 Ubuntu/CUDA 12.2 环境产
 ```bash
 git clone https://github.com/Zhang-chengqi/parallel-portfolio-optimization.git
 cd parallel-portfolio-optimization
-git checkout c52b4c8bd320fd480c51f38e833bbce2b52d417b
+git checkout 8923fc50bcb301873cb147c530ac687d1eb40ccc
 
 source /etc/profile.d/lmod.sh
 ml CUDA/12.2.0
@@ -73,12 +73,13 @@ python -m pyflakes portfolio scripts experiments tests
 
 FORMAL=1 \
 RUN_ROOT="$HOME/runs/dyan" \
+STAMP=8923fc5 \
 bash scripts/cluster_validate.sh "$PWD" 0
 ```
 
 `cluster_validate.sh` 依次检查 Ubuntu、CUDA、GPU、MOSEK、依赖和 run root，
 运行全量测试、CUDA 构建、六个 profile、严格 verifier 和 audit。本次批次
-远端测试为 `196 passed`。
+远端测试为 `201 passed`。
 
 ## 5. 验证命令
 
@@ -95,18 +96,29 @@ python scripts/verify_run.py "$RUN_ROOT/<run_id>" \
 
 ```bash
 python scripts/audit_cluster_results.py \
-  --persistent-run "$RUN_ROOT/persistent_c52b4c8" \
-  --multiperiod-run "$RUN_ROOT/multiperiod_c52b4c8" \
-  --binding-run "$RUN_ROOT/binding_c52b4c8" \
-  --graph-run "$RUN_ROOT/graph_c52b4c8" \
+  --persistent-run "$RUN_ROOT/persistent_8923fc5" \
+  --multiperiod-run "$RUN_ROOT/multiperiod_8923fc5" \
+  --binding-run "$RUN_ROOT/binding_8923fc5" \
+  --graph-run "$RUN_ROOT/graph_8923fc5" \
   --require-build-provenance \
   --require-external-run-root \
   --require-clean-git \
-  --out "$RUN_ROOT/cluster_audit_c52b4c8.md"
+  --out "$RUN_ROOT/cluster_audit_8923fc5.md"
 ```
 
 `verify_run.py` 对 conformance、main、persistent、multiperiod、binding 和
 graph 使用静态 required-step 映射，不从 manifest 自行推断必须包含哪些步骤。
+
+报告数值宏和图形：
+
+```bash
+python scripts/formal_report_values.py \
+  --comparison results/formal/8923fc5/main_8923fc5/portfolio/full5_comparison.csv
+python scripts/formal_report_values.py \
+  --comparison results/formal/8923fc5/main_8923fc5/portfolio/full5_comparison.csv \
+  --check
+python scripts/plot_report_figures.py
+```
 
 ## 6. 数据与实例协议
 
@@ -137,15 +149,15 @@ v=u=w0=(1/n, ..., 1/n)
 
 | 报告内容 | 原始字段 |
 |---|---|
-| 主实例规模与窗口 | `main_c52b4c8/portfolio/full5_comparison.csv` 的 `n,N,months` |
+| 主实例规模与窗口 | `main_8923fc5/portfolio/full5_comparison.csv` 的 `n,N,months` |
 | MOSEK 时间与 CI | `method=mosek` 的 `wall_s,ci95_low,ci95_high` |
 | 原始 cuOSQP 失败 | `method=original_cuosqp` 的 `status,wall_s,obj_gap,max_violation` |
 | 改进 cuOSQP | `method=structured_cuosqp` 的 `wall_s,obj_gap,max_violation` |
 | launch/replay | constraint-generation JSON 的 `rounds[*].profile.*` |
 | 阶段时间 | `rounds[*].profile` 的对应计时桶 |
-| binding 轮次 | `binding_c52b4c8/portfolio/binding/binding_n20_N{1,3}.json` |
-| multiperiod | `multiperiod_c52b4c8/portfolio/full5_constraint_generation_N{1,3}.json` |
-| 审计表 | `cluster_audit_c52b4c8.md` |
+| binding 轮次 | `binding_8923fc5/portfolio/binding/binding_n20_N{1,3}.json` |
+| multiperiod | `multiperiod_8923fc5/portfolio/full5_constraint_generation_N{1,3}.json` |
+| 审计表 | `cluster_audit_8923fc5.md` |
 
 ## 8. 主要正式数值
 
@@ -153,13 +165,14 @@ v=u=w0=(1/n, ..., 1/n)
 
 | 方法 | 有效运行 | solver-process 时间 | 最大违反量 | 相对 gap | 状态 |
 |---|---:|---:|---:|---:|---|
-| MOSEK | 10/10 | `51.075743 s`，95% t-CI `[48.185637, 53.965849]` | `2.455e-08` | 参考值 | optimal |
-| 原始 cuOSQP | 0/1 | `143.9759 s` | `2.449e+03` | `3.910e+03` | max_iter |
-| 改进 cuOSQP | 10/10 | `1.911757 s`，95% t-CI `[1.661835, 2.161679]` | `1.421e-14` | `2.820e-06` | converged |
+| MOSEK | 10/10 | `98.949124 s`，95% t-CI `[71.820711, 126.077537]` | `2.455e-08` | 参考值 | optimal |
+| 原始 cuOSQP | 0/1 | `437.358700 s` | `3.122e+03` | `4.915e+03` | max_iter |
+| 改进 cuOSQP | 10/10 | `3.292288 s`，95% t-CI `[3.226679, 3.357897]` | `2.287e-14` | `2.820e-06` | converged |
 
-观测时间比中心值为 `51.075743 / 1.911757 = 26.72`，由端点 CI 得到的区间为
-`[22.29, 32.47]`。该区间不是配对 A/B 时间差，报告不把它解释为跨环境
-稳定加速。
+观测时间比中心值为 `98.949124 / 3.292288 = 30.05`，由端点 CI 得到的区间为
+`[21.39, 39.07]`。MOSEK 计时包含 Python 模型构建，而改进 cuOSQP 计时只覆盖
+solver 进程、不包含问题导出；因此该比值不是同口径加速比，也不是配对 A/B
+时间差。
 
 两轮约束生成累计：
 
@@ -173,12 +186,13 @@ v=u=w0=(1/n, ..., 1/n)
 python scripts/plot_report_figures.py
 ```
 
-默认读取 `results/formal/c52b4c8/`，生成 `report/figures/*.pdf` 和 `*.svg`。
+默认读取 `results/formal/8923fc5/`，生成 `report/figures/*.pdf` 和 `*.svg`。
 PNG 预览只写到忽略目录用于视觉检查。正文 PDF、图和结果快照均不进入 Git。
 
 ## 10. 历史批次处理
 
 - `d94d6d4` 和更早 pilot 只保留为历史参考；
+- `c52b4c8` 的六个 run 因总体标准差和旧报告数字问题退为历史批次；
 - `16b9de2` 使用 120 个月 solver 窗口和正态近似 CI，不再是最终正式证据；
 - `283b1c6` 的 main 因共享 slack 分解 residual 停止下降而无效；
 - `6efde7c` 的 Graph profile 缺少 `sweeps`，已由后续修复覆盖；

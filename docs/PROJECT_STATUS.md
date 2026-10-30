@@ -1,8 +1,8 @@
 # 项目状态
 
-**状态：** `completed`
+**状态：** `remediation-in-progress`
 
-**当前阶段：** Post-audit remediation 完成
+**当前阶段：** 新正式证据已生成，正在完成报告与最终验收 2/3
 
 **最后更新：** 2026-10-30 Asia/Shanghai
 
@@ -12,13 +12,13 @@
 
 **当前分支：** `codex/full5-completion`
 
-**最终实验代码提交：** `c52b4c8bd320fd480c51f38e833bbce2b52d417b`
+**最终实验代码提交：** `8923fc50bcb301873cb147c530ac687d1eb40ccc`
 
-**最终文档内容提交：** `cab3be5`（`docs: bind final report to 240-month verified runs`）
+**最终文档内容提交：** 本轮文档提交，hash 以 `git log -1` 为准
 
 **远端分支 HEAD：** 状态回填提交之后以 `git rev-parse origin/codex/full5-completion` 为准
 
-**当前活动任务：** 无
+**当前活动任务：** 更新报告、最终 verifier、PDF 与远端产物边界检查
 
 **当前阻塞：** 无
 
@@ -33,7 +33,18 @@
 - [x] Phase 6：报告重写与数据绑定
 - [x] Phase 7：最终验收与清理
 
-## 复审后整改
+## 第二轮复审后整改
+
+- [x] 时间标准差改为样本标准差 `ddof=1`
+- [x] 每次 GPU 运行独立检查原始 violation 和相对 gap
+- [x] 报告主结果改为 `formal_values.tex` 数值宏
+- [x] 删除旧 MOSEK `43.24 s`
+- [x] 明确 MOSEK 与 cuOSQP 的计时范围不同
+- [x] 记录 Windows/Python/CUDA 兼容环境
+- [x] 重跑六个正式 run
+- [ ] 回填新 CI、run id、报告和审计
+
+## 第一轮复审后整改
 
 - [x] full5 默认 solver 窗口统一为 240 个月
 - [x] raw CSV 和 canonical comparison 记录并校验 `months`
@@ -63,32 +74,33 @@
 
 | run id | 结果 |
 |---|---|
-| `conformance_c52b4c8` | n=5/10/20、N=1/3 全部完成 |
-| `main_c52b4c8` | MOSEK、原始 cuOSQP、改进 cuOSQP |
-| `persistent_c52b4c8` | sequential/persistent |
-| `multiperiod_c52b4c8` | N=1/3 |
-| `binding_c52b4c8` | N=1/3 cut-required |
-| `graph_c52b4c8` | CUDA Graph |
+| `conformance_8923fc5` | n=5/10/20、N=1/3 全部完成 |
+| `main_8923fc5` | MOSEK、原始 cuOSQP、改进 cuOSQP |
+| `persistent_8923fc5` | sequential/persistent |
+| `multiperiod_8923fc5` | N=1/3 |
+| `binding_8923fc5` | N=1/3 cut-required |
+| `graph_8923fc5` | CUDA Graph |
 
 六个 run 均通过严格 verifier；跨批次 audit 为
-`cluster_audit_c52b4c8.md`。
+`cluster_audit_8923fc5.md`。
 
 外部 run root：`/home/zcq/runs/dyan`
 
-本地快照：`results/formal/c52b4c8/`，被 `.gitignore` 排除。
+本地快照：`results/formal/8923fc5/`，被 `.gitignore` 排除。
 
 ## 正式结果
 
 主实例 `n=1000,N=1,months=240`：
 
-- MOSEK：10/10 有效，`51.075743 s`，t-CI
-  `[48.185637, 53.965849]`，violation `2.455e-08`。
-- 原始 cuOSQP：0/1 有效，`max_iter`，`143.9759 s`，
-  violation `2.449e+03`，gap `3.910e+03`。
-- 改进 cuOSQP：10/10 有效，`1.911757 s`，t-CI
-  `[1.661835, 2.161679]`，violation `1.421e-14`，
+- MOSEK：10/10 有效，`98.949124 s`，t-CI
+  `[71.820711, 126.077537]`，violation `2.455e-08`。
+- 原始 cuOSQP：0/1 有效，`max_iter`，`437.358700 s`，
+  violation `3.122e+03`，gap `4.915e+03`。
+- 改进 cuOSQP：10/10 有效，`3.292288 s`，t-CI
+  `[3.226679, 3.357897]`，violation `2.287e-14`，
   gap `2.820e-06`。
-- 观测时间比中心值 `26.72`，端点范围 `[22.29, 32.47]`；不声明稳定加速。
+- 观测时间比中心值 `30.05`，端点范围 `[21.39, 39.07]`；两者计时范围不同，
+  不声明同口径稳定加速。
 
 两轮约束生成：
 
@@ -105,14 +117,15 @@ Binding：
 
 ## 最近验证
 
+- 本地 pytest：`201 passed`
+- 本地 `compileall`：通过
+- 本地 `git diff --check`：通过
 - 集群 preflight：通过
-- 集群 pytest：`196 passed`
+- 集群正式批次：完成
 - CUDA 12.2 single/double 构建：通过
 - 六个 run 的 strict verifier：通过
 - 集群 audit：通过
 - 本地六快照 strict verifier：通过
-- 本地 pytest：`196 passed`
-- compileall：通过
 - 绘图脚本 pyflakes：集群通过
 - 图源预检：0 fail
 - PDF：28 页，无 Overfull、undefined reference 或缺图
@@ -127,11 +140,11 @@ Binding：
 - 正文源：`report/report.tex`
 - 正文 PDF：`report/report.pdf`
 - 图源：`scripts/plot_report_figures.py`
-- 本地结果：`results/formal/c52b4c8/`
+- 本地结果：`results/formal/8923fc5/`
 
 ## 证据规则
 
-- 报告数字只来自 `c52b4c8` 的六个正式 run。
+- 报告数字只来自 `8923fc5` 的六个正式 run。
 - 原始 cuOSQP 的失败样本必须保留。
 - 时间必须带有效运行数和 t-CI；单批次 A/B 不写成稳定加速。
 - 不写入密码、SSH 私钥、二次验证码、MOSEK license 或个人信息。
