@@ -27,7 +27,7 @@ xelatex -interaction=nonstopmode -halt-on-error report.tex   # 第三遍确保�
 ```
 
 要求 TeX Live（含 `ctex`、`titlesec`、`fancyhdr`、`bookmark`）与系统中的
-宋体、Times New Roman 字体。正文引用的三幅图由
+宋体、Times New Roman 字体。正文引用的四幅图由
 仓库根目录的 `scripts/plot_report_figures.py` 生成。
 
 ## 生成正文的图

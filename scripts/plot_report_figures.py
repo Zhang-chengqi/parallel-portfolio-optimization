@@ -230,7 +230,8 @@ def figure_phase_time() -> Path:
     seq_total = sum(seq_values)
     per_total = sum(per_values)
 
-    fig, ax = plt.subplots(figsize=(6.2, 2.6))
+    # Keep adjacent value labels vertically separated in the compact report figure.
+    fig, ax = plt.subplots(figsize=(6.2, 3.1))
     y = list(range(len(names)))
     height = 0.36
     # Only draw buckets that carry a value: the two backends attribute the

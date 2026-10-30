@@ -2,7 +2,7 @@
 
 **状态：** `completed`
 
-**当前阶段：** Post-audit remediation 完成
+**当前阶段：** 第三轮交付审计整改完成
 
 **最后更新：** 2026-10-30 Asia/Shanghai
 
@@ -14,7 +14,7 @@
 
 **最终实验代码提交：** `8923fc50bcb301873cb147c530ac687d1eb40ccc`
 
-**最终文档内容提交：** `dd53c09`（`docs: bind final results to 8923fc5 formal runs`）
+**正式结果绑定提交：** `dd53c09`（`docs: bind final results to 8923fc5 formal runs`）；后续交付审计提交以远端 HEAD 为准
 
 **远端分支 HEAD：** 状态回填提交之后以 `git rev-parse origin/codex/full5-completion` 为准
 
@@ -43,6 +43,15 @@
 - [x] 记录 Windows/Python/CUDA 兼容环境
 - [x] 重跑六个正式 run
 - [x] 回填新 CI、run id、报告和审计
+
+## 第三轮交付审计
+
+- [x] 计划文档清除本机绝对路径、个人目录和账号信息，改用占位符或 `$HOME`
+- [x] 阶段时间图增加纵向间距，修复相邻数值标签拥挤
+- [x] 重新生成图表并重编译 29 页报告
+- [x] 重跑本地 `201` 个测试、编译检查、正式数值一致性检查
+- [x] 重跑六个正式快照 strict verifier 与跨批次 audit
+- [x] 复核远程 Git 树不含报告 PDF、生成图和 results 快照
 
 ## 第一轮复审后整改
 
@@ -119,6 +128,9 @@ Binding：
 
 - 本地 pytest：`201 passed`
 - 本地 `compileall`：通过
+- 本地正式数值宏一致性：通过
+- 本地六快照 strict verifier：6/6 通过
+- 本地跨批次 audit：通过
 - 本地 `git diff --check`：通过
 - 集群 preflight：通过
 - 集群正式批次：完成
@@ -129,7 +141,7 @@ Binding：
 - 本地六快照 strict verifier：通过
 - 绘图脚本 pyflakes：集群通过
 - 图源预检：0 fail
-- PDF：28 页，无 Overfull、undefined reference 或缺图
+- PDF：29 页，无 Overfull、undefined reference 或缺图
 - `report.tex`：UTF-8 with BOM
 - `git diff --check`：通过
 

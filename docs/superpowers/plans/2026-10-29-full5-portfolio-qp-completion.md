@@ -10,7 +10,8 @@
 
 ## Global Constraints
 
-- 唯一主模型是 `E:\Desktop\大研\论文相关\sol_constraints.pdf` 中的五类约束，不把标准 Markowitz 全局预算模型或其他 QP 模型替换成主模型。
+- 唯一主模型是 `sol_constraints.pdf` 中的五类约束，不把标准 Markowitz 全局预算模型或其他 QP 模型替换成主模型。
+- 仓库文档只使用仓库相对路径、`$HOME` 或明确的路径占位符，不硬编码本机工作区和个人目录。
 - 代码和报告中的正式数字必须来自干净 Git 提交、仓库外 run root、manifest、state、原始 CSV/JSON 和可验证的二进制哈希。
 - 旧的 `d94d6d4` 结果只能作为历史参考，不能自动作为新代码的最终证据。
 - 正式性能实验以实验室 Ubuntu 计算节点、CUDA 12.2、Python 3.10、MOSEK 11.2.4 和 RTX 4090 环境为主；Windows 只作为兼容性目标。
@@ -59,7 +60,7 @@ subject to  l <= A x <= u
 ### Task 0.1: 建立独立实现工作树
 
 **Files:**
-- Create: `/tmp` 之外的独立工作树，建议 `E:\Desktop\大研\worktrees\full5-completion`
+- Create: `/tmp` 之外的独立工作树，例如 `<worktree-path>`
 - Modify: 无源码文件
 - Test: `git worktree list --porcelain`
 
@@ -83,7 +84,7 @@ Expected: 输出以 `ab053f86457563c420e0b37747c1ed63590feeec` 开头的提交�
 Run:
 
 ```powershell
-git worktree add -b codex/full5-completion 'E:\Desktop\大研\worktrees\full5-completion' origin/main
+git worktree add -b codex/full5-completion '<worktree-path>' origin/main
 ```
 
 Expected: 新工作树 HEAD 为 `ab053f8`，当前工作树不被修改。
@@ -93,8 +94,10 @@ Expected: 新工作树 HEAD 为 `ab053f8`，当前工作树不被修改。
 Run:
 
 ```powershell
-Copy-Item 'E:\Desktop\大研\复现\docs\superpowers\plans\2026-10-29-full5-portfolio-qp-completion.md' 'E:\Desktop\大研\worktrees\full5-completion\docs\superpowers\plans\' -Force
-Copy-Item 'E:\Desktop\大研\复现\docs\PROJECT_STATUS.md' 'E:\Desktop\大研\worktrees\full5-completion\docs\' -Force
+$SourceDocs = '<source-worktree>\docs'
+$TargetWorktree = '<worktree-path>'
+Copy-Item "$SourceDocs\superpowers\plans\2026-10-29-full5-portfolio-qp-completion.md" "$TargetWorktree\docs\superpowers\plans\" -Force
+Copy-Item "$SourceDocs\PROJECT_STATUS.md" "$TargetWorktree\docs\" -Force
 ```
 
 Expected: 两份文档出现在干净工作树中，`git status` 只显示文档新增。
@@ -825,11 +828,11 @@ python -m pytest tests/test_cluster_preflight.py tests/test_registry.py -q
 
 **Files:**
 - Modify: 无仓库文件
-- Read: 本机 `C:\Users\ZHANGCHENGQI\.ssh\config`
+- Read: 本机 `~/.ssh/config`
 - Test: `ssh -o BatchMode=yes manage 'true'`
 
 **Interfaces:**
-- Consumes: 现有 SSH 配置中的 `manage` 跳板别名和用户 `zcq`。
+- Consumes: 现有 SSH 配置中的 `manage` 跳板别名和实验室账号。
 - Produces: 可被 `rsync`、`ssh` 和 `tmux` 复用的免交互认证。
 
 - [x] **Step 1: 备份并核对公钥**
@@ -837,12 +840,12 @@ python -m pytest tests/test_cluster_preflight.py tests/test_registry.py -q
 只检查公钥，不读取或输出私钥：
 
 ```powershell
-Get-Content 'C:\Users\ZHANGCHENGQI\.ssh\id_rsa.pub'
+Get-Content "$HOME\.ssh\id_rsa.pub"
 ```
 
 - [x] **Step 2: 将公钥加入集群账号**
 
-在用户现场确认的前提下，通过实验室允许的方式把公钥加入 `zcq` 账号的 `authorized_keys`；不能把私钥、密码或二次验证码复制到仓库。
+在用户现场确认的前提下，通过实验室允许的方式把公钥加入实验室账号的 `authorized_keys`；不能把私钥、密码或二次验证码复制到仓库。
 
 - [x] **Step 3: 测试免交互登录**
 
@@ -975,7 +978,7 @@ python scripts/verify_run.py "$RUN_DIR" --require-clean-git --require-build-prov
 
 - [x] **Step 4: 清理**
 
-删除本任务产生的临时提取文本、缓存和临时构建目录；已交付的计划、状态、源码、报告、图表和结果索引保留。删除前核对绝对路径均位于 `E:\Desktop\大研\复现` 或明确的临时工作树内；递归删除、移动或重命名按高风险规则先说明影响范围、备份和回退后再执行。
+删除本任务产生的临时提取文本、缓存和临时构建目录；已交付的计划、状态、源码、报告、图表和结果索引保留。删除前核对临时路径均位于当前工作区或明确的临时目录内；递归删除、移动或重命名按高风险规则先说明影响范围、备份和回退后再执行。
 
 ### Task 7.2: 状态文件更新协议
 
