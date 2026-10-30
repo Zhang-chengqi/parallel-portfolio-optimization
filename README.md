@@ -63,7 +63,7 @@ Windows 支持 CPU 构建和 Python 测试；CUDA 构建按当前 CUDA toolkit �
 | PyTorch | 2.2.2 |
 | MOSEK | 11.2.4 |
 | CMake | 3.29.0 |
-| 编译变体 | AI 与计时实验使用 double；single 只用于兼容性和精度对照 |
+| 编译变体 | 主实验与计时实验使用 double；single 只用于兼容性和精度对照 |
 
 正式批次由以下命令产生，六个 run 均通过
 `verify_run.py --require-clean-git --require-build-provenance --require-external-run-root`：

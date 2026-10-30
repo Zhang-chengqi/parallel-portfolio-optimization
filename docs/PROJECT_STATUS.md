@@ -1,8 +1,8 @@
 # 项目状态
 
-**状态：** `completed`
+**状态：** `in_progress`
 
-**当前阶段：** `Phase 7 / 8 completed`，最终验收与交付完成
+**当前阶段：** Post-audit remediation，重新冻结正式结果
 
 **最后更新：** 2026-10-30 Asia/Shanghai
 
@@ -20,7 +20,7 @@
 
 **远端分支 HEAD：** 以 `git rev-parse origin/codex/full5-completion` 为准
 
-**当前活动任务：** 无
+**当前活动任务：** 以 240 个月窗口和新 CI/verifier 门禁重跑六个正式 run
 
 **当前阻塞：** 无。集群 `manage` 和无交互 GPU 节点跳转已验证；正式批次已经完成。
 
@@ -141,11 +141,16 @@ Binding：
 - 正式图：`report/figures/*.pdf`、`*.svg`，不进入 Git
 - 本地结果：`results/formal/16b9de2/`，不进入 Git
 
-## 交付结论
+## 复审后整改
 
-- 必做项已经完成，工作区保持干净。
-- 远端分支不含 PDF、图和 results；这些文件只保留在本地。
-- 后续实验可从 `16b9de2` 的六个 run 和本状态文件继续。
+- [x] 默认 full5 收益窗口从 120 个月统一为 240 个月
+- [x] `full5_comparison.csv` 增加 `months` 字段并校验三种方法一致
+- [x] 95% CI 改用 Student t 区间
+- [x] 六类正式 profile 使用静态 required-step 契约
+- [x] 清理测试中的 NumPy 标量化告警
+- [ ] 提交整改代码并冻结新的实验 commit
+- [ ] 在集群重跑 conformance、main、persistent、multiperiod、binding、graph
+- [ ] 更新报告数值、复现附录和最终状态
 
 ## 证据规则
 

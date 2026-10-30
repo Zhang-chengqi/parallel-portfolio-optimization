@@ -37,6 +37,37 @@ FORMAL_PROFILES = {
     "multiperiod",
 }
 
+PROFILE_REQUIRED_STEPS = {
+    "conformance": [
+        "conformance_reference_N1",
+        "conformance_gpu_N1",
+        "conformance_reference_N3",
+        "conformance_gpu_N3",
+    ],
+    "main": [
+        "full5_reference",
+        "full5_baseline",
+        "full5_gpu",
+        "full5_summary",
+    ],
+    "persistent": [
+        "full5_constraint_generation_sequential",
+        "full5_constraint_generation_persistent",
+    ],
+    "multiperiod": [
+        "full5_constraint_generation_multiperiod_1",
+        "full5_constraint_generation_multiperiod_3",
+    ],
+    "binding": [
+        "binding_instance_scan",
+        "full5_binding_suite",
+    ],
+    "graph": [
+        "full5_constraint_generation_sequential",
+        "full5_constraint_generation_graph",
+    ],
+}
+
 
 def full5_csv_gate_errors(run_dir: Path) -> list[str]:
     errors: list[str] = []
@@ -178,12 +209,15 @@ def verify_run(
     except (OSError, json.JSONDecodeError) as exc:
         return [f"cannot read manifest: {exc}"]
 
+    profile = str(manifest.get("profile", ""))
     if required_steps is None:
-        required_steps = [
-            str(step["name"])
-            for step in manifest.get("steps", [])
-            if step.get("name") and not step.get("skipped")
-        ]
+        required_steps = PROFILE_REQUIRED_STEPS.get(profile)
+        if required_steps is None:
+            required_steps = [
+                str(step["name"])
+                for step in manifest.get("steps", [])
+                if step.get("name") and not step.get("skipped")
+            ]
 
     fingerprint = manifest.get("project_fingerprint")
     if not fingerprint:
@@ -260,7 +294,6 @@ def verify_run(
     manifest_steps = {
         step.get("name"): step for step in manifest.get("steps", [])
     }
-    profile = str(manifest.get("profile", ""))
     if profile in FORMAL_PROFILES and not required_steps:
         errors.append("formal run has no required steps")
     if profile == "main":

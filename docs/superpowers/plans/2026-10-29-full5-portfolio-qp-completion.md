@@ -1035,5 +1035,34 @@ formal_run_ids
 - 当前 ChatGPT 分享链接网络不可达，不作为唯一登录依据；集群执行以本地教程 PDF、现有 SSH 配置和用户确认的认证方式为准。
 - 正式性能环境以 Ubuntu、CUDA 12.2、Python 3.10、MOSEK 11.2.4 和 RTX 4090 为主，Windows 仅做兼容性验证。
 
+## Post-Audit Remediation (2026-10-30)
+
+### Task R1: 固定 240 个月窗口
+
+- [x] `DEFAULT_FULL5_MONTHS=240`
+- [x] `full5_reference`、`full5_gpu_structured`、`full5_cuosqp_baseline`、
+  `full5_constraint_generation`、`binding_instance_scan` 和
+  `full5_speed_repeat` 显式使用该窗口
+- [x] `full5_comparison.csv` 记录并校验 `months`
+- [x] `portfolio/data/instance_manifest.json` 记录 solver window
+
+### Task R2: 修正统计区间
+
+- [x] `full5_summary.py` 使用 `t.ppf(0.975, runs-1)` 计算 95% CI
+- [x] 添加 10 次运行的 Student t 回归测试
+
+### Task R3: 加固 verifier
+
+- [x] 对 conformance、main、persistent、multiperiod、binding、graph
+  建立静态 required-step 映射
+- [x] 添加 manifest 省略步骤的回归测试
+
+### Task R4: 重新生成正式证据
+
+- [ ] 提交整改代码
+- [ ] 在集群运行完整 `cluster_validate.sh`
+- [ ] 对六个 run 执行严格 verifier 和 audit
+- [ ] 更新报告、复现附录、结果审计和状态
+
 
 

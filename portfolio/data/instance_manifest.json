@@ -17,6 +17,7 @@
     }
   },
   "defaults": {
+    "solver_return_months": 240,
     "risk_matrix": "A_i = max(var(r_i), 1e-12) I_N",
     "v": "w0",
     "u": "w0",

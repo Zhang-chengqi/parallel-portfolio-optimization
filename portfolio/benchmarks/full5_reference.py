@@ -27,6 +27,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from portfolio.solvers.full5_problem import (
+    DEFAULT_FULL5_MONTHS,
     build_full5,
     decomposition_residuals,
     max_violation,
@@ -170,7 +171,7 @@ def main():
     completed = completed_keys(out, ("N", "n")) if args.resume else set()
 
     header = [
-        "n", "N", "vars", "cons", "run_status", "mosek_s",
+        "n", "N", "months", "vars", "cons", "run_status", "mosek_s",
         "mosek_s_std", "mosek_runs", "mosek_warmup",
         "mosek_obj", "original_obj", "max_violation",
         "s_decomp_res", "q_decomp_res",
@@ -191,6 +192,7 @@ def main():
             prob = build_full5(
                 n,
                 N=args.N,
+                months=DEFAULT_FULL5_MONTHS,
                 a5pair=args.a5pair,
                 downside_budget=args.downside_budget,
                 global_budget=(
@@ -230,7 +232,8 @@ def main():
                 print("  MOSEK status=%s" % status)
                 writer.writerow(
                     [
-                        n, args.N, prob["n"], prob["m"], status,
+                        n, args.N, prob["months"], prob["n"], prob["m"],
+                        status,
                         fail_time, "N/A", runs, warmup,
                         "N/A", "N/A", "N/A", "N/A", "N/A",
                     ]
@@ -256,7 +259,8 @@ def main():
             )
             writer.writerow(
                 [
-                    n, args.N, prob["n"], prob["m"], "completed",
+                    n, args.N, prob["months"], prob["n"], prob["m"],
+                    "completed",
                     "%.6f" % mean_time,
                     "%.6f" % std_time,
                     runs,

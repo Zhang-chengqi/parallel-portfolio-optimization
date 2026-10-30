@@ -1,9 +1,11 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
+import portfolio.solvers.full5_problem as full5_module
 from portfolio.benchmarks.full5_gpu_structured import export_problem
 from portfolio.benchmarks.full5_reference import (
     problem_with_row_mask,
@@ -140,6 +142,22 @@ class Full5ProblemTests(unittest.TestCase):
             self.assertTrue(np.allclose(matrix, matrix.T))
             self.assertGreaterEqual(float(np.linalg.eigvalsh(matrix).min()), 0.0)
             self.assertEqual(np.count_nonzero(matrix - np.diag(np.diag(matrix))), 0)
+
+    def test_default_solver_window_uses_240_months(self):
+        original_loader = full5_module._load_returns
+
+        def recording_loader(n_assets, months, seed=42):
+            return original_loader(n_assets, months, seed=seed)
+
+        with patch.object(
+            full5_module,
+            "_load_returns",
+            side_effect=recording_loader,
+        ) as loader:
+            prob = build_full5(4, N=1)
+
+        self.assertEqual(loader.call_args.args[1], 240)
+        self.assertEqual(prob["months"], 240)
 
     def test_seed_selects_distinct_problem_instance(self):
         first = build_full5(4, seed=42)
@@ -335,8 +353,12 @@ class Full5ProblemTests(unittest.TestCase):
         path_start = 2 * periods * n + 2 * n + periods * prob["Pairs"]
         pair_start = path_start + periods
         for m in range(periods):
-            path_value = float(prob["A"].getrow(path_start + m) @ x)
-            pair_value = float(prob["A"].getrow(pair_start + m) @ x)
+            path_value = float(
+                np.asarray(prob["A"].getrow(path_start + m) @ x).item()
+            )
+            pair_value = float(
+                np.asarray(prob["A"].getrow(pair_start + m) @ x).item()
+            )
             expected_path = float(
                 prob["a4"] * np.sum(
                     x[
@@ -413,7 +435,7 @@ class Full5ProblemTests(unittest.TestCase):
                     if j != i
                 )
                 self.assertAlmostEqual(
-                    float(row @ x), expected, places=10
+        float(np.asarray(row @ x).item()), expected, places=10
                 )
 
     def test_downside_pair_direction_is_per_row(self):

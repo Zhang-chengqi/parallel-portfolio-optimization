@@ -26,6 +26,7 @@ from portfolio.benchmarks.full5_reference import (  # noqa: E402
 )
 from portfolio.methods.row_selection import binding_class_from_slack  # noqa: E402
 from portfolio.solvers.full5_problem import (  # noqa: E402
+    DEFAULT_FULL5_MONTHS,
     build_full5,
     downside_slacks_in_row_order,
     original_objective,
@@ -141,6 +142,7 @@ def main() -> int:
                                 prob = build_full5(
                                     n_assets,
                                     N=periods,
+                                    months=DEFAULT_FULL5_MONTHS,
                                     seed=seed,
                                     alpha=alpha,
                                     downside_budget=downside_budget,
@@ -224,6 +226,7 @@ def main() -> int:
         "config": {
             "ns": args.ns,
             "periods": args.periods,
+            "months": DEFAULT_FULL5_MONTHS,
             "seeds": args.seeds,
             "alpha_spreads": args.alpha_spreads,
             "downside_budgets": args.downside_budgets,

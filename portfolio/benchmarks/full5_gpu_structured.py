@@ -32,6 +32,7 @@ from portfolio.methods.row_groups import full5_row_groups
 from portfolio.paths import output_path
 from portfolio.checkpoint import completed_keys, key_for, open_resumable_csv
 from portfolio.solvers.full5_problem import (
+    DEFAULT_FULL5_MONTHS,
     build_full5,
     max_violation,
     original_objective,
@@ -402,7 +403,7 @@ def main():
     completed = completed_keys(out, ("N", "n")) if args.resume else set()
 
     header = [
-        "n", "N", "vars", "cons", "halfspaces", "run_status",
+        "n", "N", "months", "vars", "cons", "halfspaces", "run_status",
         "solver_status", "time_mean_s", "time_std_s", "runs", "valid_runs",
         "max_violation", "obj",
         "mosek_obj", "obj_gap", "outer", "primal_res", "dual_res",
@@ -430,6 +431,7 @@ def main():
             prob = build_full5(
                 n,
                 N=args.periods,
+                months=DEFAULT_FULL5_MONTHS,
                 seed=args.seed,
                 downside_budget=args.downside_budget,
                 a5pair=args.a5pair,
@@ -528,7 +530,8 @@ def main():
                 if run_error:
                     exit_code = 1
                     writer.writerow(
-                        [n, args.periods, prob["n"], prob["m"], nh,
+                        [n, args.periods, prob["months"],
+                         prob["n"], prob["m"], nh,
                          run_error, run_error,
                          "N/A", "N/A", runs, valid_runs,
                          "N/A", "N/A", "N/A", "N/A",
@@ -563,7 +566,8 @@ def main():
                 )
                 print("  " + message)
                 writer.writerow(
-                    [n, args.periods, prob["n"], prob["m"], nh,
+                    [n, args.periods, prob["months"],
+                     prob["n"], prob["m"], nh,
                      message, message, "N/A", "N/A", runs, 0,
                      "N/A", "N/A", "N/A", "N/A",
                      "N/A", "N/A", "N/A", "N/A", "N/A",
@@ -576,7 +580,8 @@ def main():
                 message = "nonfinite_solution"
                 print("  " + message)
                 writer.writerow(
-                    [n, args.periods, prob["n"], prob["m"], nh,
+                    [n, args.periods, prob["months"],
+                     prob["n"], prob["m"], nh,
                      message, message, "N/A", "N/A", runs, 0,
                      "N/A", "N/A", "N/A", "N/A",
                      "N/A", "N/A", "N/A", "N/A", "N/A",
@@ -619,7 +624,8 @@ def main():
             )
             writer.writerow(
                 [
-                    n, args.periods, prob["n"], prob["m"], nh,
+                    n, args.periods, prob["months"],
+                    prob["n"], prob["m"], nh,
                     run_status, solver_status,
                     "%.6f" % elapsed,
                     "%.6f" % elapsed_std,

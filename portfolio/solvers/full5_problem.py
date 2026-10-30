@@ -57,6 +57,9 @@ sys.path.insert(0, os.path.dirname(__file__))
 from portfolio_problem import _load_returns, _pair_index
 
 
+DEFAULT_FULL5_MONTHS = 240
+
+
 INF = 1e10
 
 
@@ -199,7 +202,7 @@ def _as_risk_matrices(risk_matrices, returns, periods):
 def build_full5(
     n_assets,
     N=1,
-    months=120,
+    months=DEFAULT_FULL5_MONTHS,
     alpha=1.0,
     risk_gamma=1.0,
     risk_matrices=None,
@@ -522,6 +525,7 @@ def build_full5(
             x0[widx(i, m)] = w0[i]
 
     return {
+        "months": int(months),
         "P": P,
         "q": q,
         "A": A,

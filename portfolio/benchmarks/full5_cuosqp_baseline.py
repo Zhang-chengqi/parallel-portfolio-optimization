@@ -27,6 +27,7 @@ from portfolio.solvers.cuosqp_solver import solve as cuosqp_solve
 from portfolio.paths import output_path
 from portfolio.checkpoint import completed_keys, key_for, open_resumable_csv
 from portfolio.solvers.full5_problem import (
+    DEFAULT_FULL5_MONTHS,
     build_full5,
     max_violation,
     original_objective,
@@ -145,7 +146,7 @@ def main():
     completed = completed_keys(out, ("N", "n")) if args.resume else set()
 
     header = [
-        "n", "N", "vars", "cons", "nnz_A", "run_status", "cu_s",
+        "n", "N", "months", "vars", "cons", "nnz_A", "run_status", "cu_s",
         "cu_iter", "max_violation", "cu_obj", "mosek_obj",
         "obj_gap", "timed_out",
     ]
@@ -159,6 +160,7 @@ def main():
             prob = build_full5(
                 n,
                 N=args.N,
+                months=DEFAULT_FULL5_MONTHS,
                 a5pair=args.a5pair,
                 downside_budget=args.downside_budget,
                 global_budget=(
@@ -179,7 +181,8 @@ def main():
             if ref["x"] is None:
                 print("  MOSEK reference failed: %s" % ref["status"])
                 writer.writerow(
-                    [n, args.N, prob["n"], prob["m"], prob["A"].nnz,
+                    [n, args.N, prob["months"],
+                     prob["n"], prob["m"], prob["A"].nnz,
                      "ref_" + ref["status"], "N/A", 0, "N/A",
                      "N/A", "N/A", "N/A", 0]
                 )
@@ -203,7 +206,8 @@ def main():
                 timed_out = 1 if status == "timeout" else 0
                 print("  cuosqp %s after %.2fs" % (status, elapsed))
                 writer.writerow(
-                    [n, args.N, prob["n"], prob["m"], prob["A"].nnz,
+                    [n, args.N, prob["months"],
+                     prob["n"], prob["m"], prob["A"].nnz,
                      status, "%.4f" % elapsed, 0, "N/A",
                      "N/A", "%.10e" % ref_obj, "N/A", timed_out]
                 )
@@ -218,7 +222,8 @@ def main():
                     % (result.get("status"), result.get("iter", 0), elapsed)
                 )
                 writer.writerow(
-                    [n, args.N, prob["n"], prob["m"], prob["A"].nnz,
+                    [n, args.N, prob["months"],
+                     prob["n"], prob["m"], prob["A"].nnz,
                      result.get("status", "unknown"), "%.4f" % elapsed,
                      result.get("iter", 0), "N/A", "N/A",
                      "%.10e" % ref_obj, "N/A", 0]
@@ -244,7 +249,8 @@ def main():
                    elapsed, viol, gap)
             )
             writer.writerow(
-                [n, args.N, prob["n"], prob["m"], prob["A"].nnz,
+                [n, args.N, prob["months"],
+                 prob["n"], prob["m"], prob["A"].nnz,
                  run_status, "%.4f" % elapsed,
                  result.get("iter", 0), "%.3e" % viol,
                  "%.10e" % cu_obj, "%.10e" % ref_obj,

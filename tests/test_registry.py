@@ -381,6 +381,43 @@ def test_verify_run_rejects_empty_formal_profile_steps(tmp_path):
     assert "formal run has no required steps" in errors
 
 
+@pytest.mark.parametrize(
+    ("profile", "missing_step"),
+    [
+        ("conformance", "conformance_gpu_N3"),
+        ("persistent", "full5_constraint_generation_persistent"),
+        ("multiperiod", "full5_constraint_generation_multiperiod_3"),
+    ],
+)
+def test_verify_run_uses_profile_contract_when_manifest_omits_step(
+    tmp_path, profile, missing_step
+):
+    run_dir = tmp_path / profile
+    run_dir.mkdir()
+    manifest = {
+        "project_fingerprint": project_fingerprint(),
+        "failed": False,
+        "profile": profile,
+        "environment": {
+            "cuda_toolkit": "release 12.2",
+            "mosek": "11.2.4",
+        },
+        "steps": [],
+    }
+    (run_dir / "manifest.json").write_text(
+        json.dumps(manifest), encoding="utf-8"
+    )
+
+    errors = verify_run(
+        run_dir,
+        None,
+        check_source_fingerprint=False,
+    )
+
+    assert f"manifest is missing required step: {missing_step}" in errors
+    assert "formal run has no required steps" not in errors
+
+
 def test_full5_csv_gate_rejects_partial_gpu_rows(tmp_path):
     portfolio = tmp_path / "portfolio"
     portfolio.mkdir()

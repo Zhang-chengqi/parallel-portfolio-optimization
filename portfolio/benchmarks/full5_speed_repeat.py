@@ -36,6 +36,7 @@ from portfolio.benchmarks.full5_reference import mosek_solve
 from portfolio.binaries import find_cuosqp_binary
 from portfolio.paths import output_path
 from portfolio.solvers.full5_problem import (
+    DEFAULT_FULL5_MONTHS,
     build_full5,
     max_violation,
     original_objective,
@@ -525,6 +526,7 @@ def main() -> int:
                     prob = build_full5(
                         n,
                         N=args.periods,
+                        months=DEFAULT_FULL5_MONTHS,
                         seed=seed,
                         downside_budget=args.downside_budget,
                         a5pair=args.a5pair,

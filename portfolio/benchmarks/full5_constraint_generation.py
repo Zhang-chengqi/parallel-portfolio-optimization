@@ -54,6 +54,7 @@ from portfolio.methods.problem_binary import (  # noqa: E402
     read_problem_binary,
 )
 from portfolio.solvers.full5_problem import (  # noqa: E402
+    DEFAULT_FULL5_MONTHS,
     build_full5,
     downside_slacks_in_row_order,
     max_violation,
@@ -552,6 +553,7 @@ def main() -> int:
         prob = build_full5(
             n_assets,
             N=args.periods,
+            months=DEFAULT_FULL5_MONTHS,
             seed=args.seed,
             alpha=alpha,
             downside_budget=args.downside_budget,
@@ -837,6 +839,7 @@ def main() -> int:
         "config": {
             "ns": args.ns,
             "periods": args.periods,
+            "months": DEFAULT_FULL5_MONTHS,
             "seed": args.seed,
             "precision": args.precision,
             "tau": args.tau,

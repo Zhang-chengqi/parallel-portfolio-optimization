@@ -10,6 +10,8 @@ import os
 import sys
 from pathlib import Path
 
+from scipy.stats import t
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from portfolio.paths import output_path, results_dir
@@ -20,6 +22,7 @@ COMPARISON_HEADER = [
     "instance_id",
     "n",
     "N",
+    "months",
     "seed",
     "method",
     "status",
@@ -92,6 +95,22 @@ def summary_input_errors(ref_rows, gpu_rows, baseline_rows, periods=None):
             )
         if key not in original:
             errors.append(f"missing original cuOSQP row: N={key[0]},n={key[1]}")
+        reference_months = reference[key].get("months")
+        if reference_months in (None, ""):
+            errors.append(f"missing months: N={key[0]},n={key[1]}")
+            continue
+        for label, row in (
+            ("GPU", gpu_row),
+            ("original cuOSQP", original.get(key)),
+        ):
+            if row is not None and str(row.get("months", "")) != str(
+                reference_months
+            ):
+                errors.append(
+                    "months mismatch: "
+                    f"N={key[0]},n={key[1]},{label}="
+                    f"{row.get('months', '')},reference={reference_months}"
+                )
     return errors, reference, gpu, original
 
 
@@ -115,7 +134,7 @@ def _time_ci95(mean, std, runs):
     runs = int(runs)
     if runs < 2 or not math.isfinite(mean) or not math.isfinite(std):
         return "", ""
-    half = 1.96 * std / math.sqrt(runs)
+    half = float(t.ppf(0.975, runs - 1)) * std / math.sqrt(runs)
     return f"{mean - half:.6f}", f"{mean + half:.6f}"
 
 
@@ -149,6 +168,7 @@ def build_comparison_rows(
                 "instance_id": instance_id,
                 "n": n,
                 "N": N,
+                "months": str(r.get("months", "")),
                 "seed": seed,
                 "method": "mosek",
                 "status": r.get("run_status", "completed"),
@@ -181,6 +201,7 @@ def build_comparison_rows(
                 "instance_id": instance_id,
                 "n": n,
                 "N": N,
+                "months": str(r.get("months", "")),
                 "seed": seed,
                 "method": "original_cuosqp",
                 "status": (
@@ -222,6 +243,7 @@ def build_comparison_rows(
                 "instance_id": instance_id,
                 "n": n,
                 "N": N,
+                "months": str(r.get("months", "")),
                 "seed": seed,
                 "method": "structured_cuosqp",
                 "status": g.get(
@@ -293,7 +315,7 @@ def main(argv=None):
         w = csv.writer(f)
         w.writerow(
             [
-                "n", "N", "mosek_s", "mosek_s_std", "mosek_runs",
+                "n", "N", "months", "mosek_s", "mosek_s_std", "mosek_runs",
                 "mosek_warmup", "mosek_obj",
                 "original_cuosqp_status", "original_cuosqp_s",
                 "original_cuosqp_gap",
@@ -319,6 +341,7 @@ def main(argv=None):
                 [
                     n,
                     N,
+                    r.get("months", ""),
                     "%.6f" % mosek_s,
                     r.get("mosek_s_std", ""),
                     r.get("mosek_runs", 1),
