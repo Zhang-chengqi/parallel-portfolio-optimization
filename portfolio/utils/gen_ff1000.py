@@ -82,7 +82,7 @@ def main():
     df.to_csv(tmp, index=False)
     os.replace(tmp, out)
     print(f"Saved {n_assets} assets x {n_months} months -> {out}")
-    print(f"Returns: mean={returns.mean():.4f}%, std={returns.std():.4f}%")
+    print(f"Returns: mean={100*returns.mean():.4f}%, std={100*returns.std():.4f}%")
     print(
         f"Betas: market mean={betas[:, 0].mean():.2f}, "
         f"max={betas[:, 0].max():.2f}"

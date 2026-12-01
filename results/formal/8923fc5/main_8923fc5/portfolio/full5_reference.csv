@@ -1,0 +1,2 @@
+n,N,months,vars,cons,run_status,mosek_s,mosek_s_std,mosek_runs,mosek_warmup,mosek_obj,original_obj,max_violation,s_decomp_res,q_decomp_res
+1000,1,240,1002000,1505503,completed,98.949124,37.922907,10,1,-6.9999402690e-01,-6.9999402690e-01,2.455e-08,2.137e-11,2.053e-17

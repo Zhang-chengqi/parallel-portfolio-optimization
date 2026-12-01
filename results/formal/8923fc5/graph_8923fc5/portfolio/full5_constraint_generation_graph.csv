@@ -1,0 +1,3 @@
+n_assets,n_periods,round,included_downside,new_rows,stop_reason,nh_used,solver_status,export_wall_s,solver_process_wall_s,obj,max_violation,min_slack,active_1e-5,near_active_1e-5,inactive_1e-5,violated_1e-5
+1000,1,0,0,1000,continue,4,converged,17.56113132997416,2.168961659015622,22.91209054484207,0.220238809006487,-0.220238809006487,0,1000,0,1000
+1000,1,1,1000,0,converged,1004,converged,17.848283049999736,4.009442703973036,-0.6999960008561925,2.2870594307278225e-14,1.000000000022901e-06,1000,1000,0,0

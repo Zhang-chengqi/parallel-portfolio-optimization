@@ -1,0 +1,39 @@
+[
+  {
+    "time_utc": "2026-11-29T13:12:12Z",
+    "family": "Control",
+    "size": 2500,
+    "seed": 3,
+    "method": "QDLDL",
+    "kind": "infrastructure_interrupted",
+    "reason": "NUMA node 0 local memory pressure and paging; no completed solver result",
+    "completed_records": 142,
+    "process_memory": {
+      "VmRSS": "6405316 kB",
+      "VmSwap": "3227864 kB"
+    },
+    "cpu_seconds": 746.11,
+    "input_payload_sha256": "a7df954c23952a886b11f16393db9b7cce7398519201f9ed224a71dfd47a8b93",
+    "rerun_input_payload_sha256": "a7df954c23952a886b11f16393db9b7cce7398519201f9ed224a71dfd47a8b93",
+    "input_bytes_match": true,
+    "rerun_time_utc": "2026-11-29T13:51:38Z",
+    "policy": "Preserve completed records; rerun the unfinished input after placement changes"
+  },
+  {
+    "kind": "infrastructure_interrupted",
+    "type": "gpu_handle_initialization",
+    "family": "Equality",
+    "size": 3727,
+    "seed": 8,
+    "method": "GPU",
+    "original_status": "error",
+    "diagnostic": "cuOSQP solver_cli failed with return code -6: [cuBLAS ERROR] cuosqp/gpu/cuda_utils.cu:10 1",
+    "original_problem_sha256": "cfca1da415cf6af301073336071173c44aa69ac2f16e790e9571ad116188ca72",
+    "rerun_problem_sha256": "cfca1da415cf6af301073336071173c44aa69ac2f16e790e9571ad116188ca72",
+    "input_bytes_match": true,
+    "old_device_index": 5,
+    "new_device_index": 0,
+    "uniform_gpu_remeasurements": 63,
+    "selection": "Complete earlier Equality GPU block on the occupied device"
+  }
+]

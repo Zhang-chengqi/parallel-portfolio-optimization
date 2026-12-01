@@ -10,16 +10,17 @@
  *   A_x[A_nnz], int32 A_i[A_nnz], int32 A_p[n+1]
  *
  *  Extended format: if A_nnz == -1, then:
- *   float32: custom_rho, custom_sigma
+ *   float32: custom_rho, custom_sigma, custom_eps
  *   int32: actual A_nnz, then normal data follows
  *
- *  Output: binary solution (n floats) + "\nstatus,iter,time_ms"
+ *  Output: n wire-precision values + "\nstatus,iter,setup_ms,solve_ms,total_ms"
  */
 
 #include "osqp.h"
 #include "types.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
 #include <time.h>
 
 #define CUOSQP_CLI_MAGIC 0x43555150
@@ -48,33 +49,49 @@ static double now_ms(void) {
 #endif
 }
 
-static void rd_i32(FILE *f, int *v) { (void)fread(v, 4, 1, f); }
-static void rd_f32(FILE *f, float *v) { (void)fread(v, 4, 1, f); }
+/* Never pass partially read, uninitialized data to the solver. */
+static void rd_exact(FILE *f, void *data, size_t size, size_t count) {
+    if (fread(data, size, count, f) != count) {
+        fprintf(stderr, "truncated or unreadable problem file\n");
+        exit(1);
+    }
+}
+static void *rd_alloc(size_t count, size_t size) {
+    if (count > ((size_t)-1) / size) {
+        fprintf(stderr, "problem allocation size overflow\n");
+        exit(1);
+    }
+    void *data = malloc(count ? count * size : 1);
+    if (!data) {
+        fprintf(stderr, "cannot allocate problem data\n");
+        exit(1);
+    }
+    return data;
+}
+static void rd_i32(FILE *f, int *v) { rd_exact(f, v, 4, 1); }
+static void rd_f32(FILE *f, float *v) { rd_exact(f, v, 4, 1); }
 /* Read int32 index arrays and widen to c_int. c_int is 64-bit under DLONG
  * (the CPU build default), so returning raw int* would be re-interpreted as
  * 64-bit and cause out-of-bounds access. */
 static c_int *rd_i32s(FILE *f, int n) {
-    c_int *a = malloc(n * sizeof(c_int));
-    int *tmp = malloc(n * 4);
-    (void)fread(tmp, 4, n, f);
+    c_int *a = rd_alloc((size_t)n, sizeof(c_int));
+    int *tmp = rd_alloc((size_t)n, 4);
+    rd_exact(f, tmp, 4, (size_t)n);
     for (int i = 0; i < n; i++) a[i] = (c_int)tmp[i];
     free(tmp);
     return a;
 }
-/* Read float32 from the binary file and widen to c_float so the on-disk
- * format stays float32 regardless of the compiled precision (DFLOAT): the
- * Python wrapper always writes float32, and only the internal computation
- * is single- or double-precision. */
+/* Convert float32/float64 wire values to the configured c_float type. */
 static c_float *rd_vals(FILE *f, int n, int dtype) {
-    c_float *a = malloc(n * sizeof(c_float));
+    c_float *a = rd_alloc((size_t)n, sizeof(c_float));
     if (dtype == 1) {
-        double *tmp = malloc(n * 8);
-        (void)fread(tmp, 8, n, f);
+        double *tmp = rd_alloc((size_t)n, 8);
+        rd_exact(f, tmp, 8, (size_t)n);
         for (int i = 0; i < n; i++) a[i] = (c_float)tmp[i];
         free(tmp);
     } else {
-        float *tmp = malloc(n * 4);
-        (void)fread(tmp, 4, n, f);
+        float *tmp = rd_alloc((size_t)n, 4);
+        rd_exact(f, tmp, 4, (size_t)n);
         for (int i = 0; i < n; i++) a[i] = (c_float)tmp[i];
         free(tmp);
     }
@@ -120,6 +137,11 @@ int main(int argc, char **argv) {
         fclose(f);
         return -1;
     }
+    if (n <= 0 || n == INT_MAX || m < 0 || P_nnz < 0 || A_nnz < -2) {
+        fprintf(stderr, "invalid dimensions in problem file\n");
+        fclose(f);
+        return 1;
+    }
 
     int has_rho_sigma = 0;
     float custom_rho = 0.1f, custom_sigma = 0.1f;
@@ -132,14 +154,25 @@ int main(int argc, char **argv) {
         rd_i32(f, &A_nnz);
         has_rho_sigma = 1;
     }
-    if (A_nnz == -2) {
+    else if (A_nnz == -2) {
         rd_i32(f, &use_prox); rd_i32(f, &n_prox);
         rd_f32(f, &kappa_dev); rd_f32(f, &kappa_pair);
         rd_f32(f, &custom_rho); rd_f32(f, &custom_sigma); rd_f32(f, &custom_eps);
         rd_i32(f, &A_nnz);
         has_rho_sigma = 1;
+        if (use_prox != 1 || n_prox <= 0 || n_prox > n || n_prox > m) {
+            fprintf(stderr, "invalid proximal block dimensions\n");
+            fclose(f);
+            return 1;
+        }
         /* read reference portfolio v (n_prox float32 -> widen to c_float) */
         prox_v = rd_vals(f, n_prox, dtype);
+    }
+
+    if (A_nnz < 0) {
+        fprintf(stderr, "invalid dimensions in problem file\n");
+        fclose(f);
+        return 1;
     }
 
     c_float *q = rd_vals(f, n, dtype);
@@ -168,11 +201,7 @@ int main(int argc, char **argv) {
      * max_iter so very large single-precision problems return instead of
      * spinning. eps=1e-4 is ~10x tighter than the OSQP default but stays
      * above the single-precision noise floor. */
-#ifdef DFLOAT
-    st->max_iter = has_rho_sigma ? 20000 : 20000;
-#else
     st->max_iter = 20000;
-#endif
     {
         const char *max_iter_env = getenv("CUOSQP_MAX_ITER");
         if (max_iter_env && max_iter_env[0]) {

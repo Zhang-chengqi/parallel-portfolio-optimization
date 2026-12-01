@@ -1,6 +1,6 @@
 /**
  *  GPU proximal operators for L1 penalties in portfolio optimization.
- *  All operations on GPU device memory - no CPU roundtrips.
+ *  GPU kernels with a host-driven Dykstra loop and cached workspace.
  */
 #include "prox_gpu.h"
 #include "memory.h"
@@ -65,6 +65,8 @@ void prox_gpu_free(void) {
 }
 
 c_float* prox_gpu_get_dv(const c_float *h_v, c_int n) {
+    /* Workspace growth frees the cached v: initialize before returning it. */
+    prox_gpu_init(n);
     if (h_v != last_h_v || d_prox_v_dev_n < n) {
         if (d_prox_v_dev_n < n) {
             if (d_prox_v_dev) gpu_free(d_prox_v_dev);
@@ -84,8 +86,8 @@ __global__ void soft_threshold_kern(c_float *out, const c_float *in,
     c_int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i < n) {
         c_float d = in[i] - v[i];
-        c_float ad = fabsf(d);
-        out[i] = (ad > lam) ? v[i] + copysignf(ad - lam, d) : v[i];
+        c_float ad = fabs(d);
+        out[i] = (ad > lam) ? v[i] + copysign(ad - lam, d) : v[i];
     }
 }
 
@@ -139,16 +141,13 @@ __global__ void sub_kern(c_float *p, const c_float *a, const c_float *b, c_int n
 }
 
 /* Block-reduced max |a - b|; out must be zeroed before launch.
-   NaN-propagating: a plain > comparison drops NaNs and would let Dykstra
-   falsely converge over a NaN iterate. atomicMax on int bits is valid
-   because the values are non-negative (or NaN's all-ones-ish payload,
-   which still sorts above every finite float). */
-__global__ void maxdiff_kern(int *out, const c_float *a, const c_float *b, c_int n) {
+   Preserve nonfinite failures and use integer atomics of the scalar's width. */
+__global__ void maxdiff_kern(c_float *out, const c_float *a, const c_float *b, c_int n) {
     __shared__ c_float sh[TPB];
     c_int i = blockIdx.x * blockDim.x + threadIdx.x;
     c_float d = 0.0f;
     if (i < n) {
-        d = fabsf(a[i] - b[i]);
+        d = fabs(a[i] - b[i]);
         if (d != d) d = 1e30f;  /* NaN sentinel: forces the loop to continue */
     }
     sh[threadIdx.x] = d;
@@ -158,8 +157,14 @@ __global__ void maxdiff_kern(int *out, const c_float *a, const c_float *b, c_int
             sh[threadIdx.x] = sh[threadIdx.x + s];
         __syncthreads();
     }
-    if (threadIdx.x == 0)
-        atomicMax(out, __float_as_int(sh[0]));
+    if (threadIdx.x == 0) {
+#ifdef DFLOAT
+        atomicMax((unsigned int*)out, __float_as_uint(sh[0]));
+#else
+        atomicMax((unsigned long long*)out,
+                  (unsigned long long)__double_as_longlong(sh[0]));
+#endif
+    }
 }
 
 /* ---- Combined prox via Dykstra (host-side loop, GPU kernels) ---- */
@@ -205,7 +210,7 @@ void prox_combined_gpu(c_float *d_w, const c_float *d_v, c_int n,
 
         /* Same stopping rule as the CPU reference (prox.c). */
         cudaMemset(d_maxdiff, 0, sizeof(c_float));
-        maxdiff_kern<<<nb, TPB>>>((int*)d_maxdiff, d_wp, d_w, n);
+        maxdiff_kern<<<nb, TPB>>>(d_maxdiff, d_wp, d_w, n);
         c_float maxd = 0.0f;
         cudaMemcpy(&maxd, d_maxdiff, sizeof(c_float), cudaMemcpyDeviceToHost);
         if (maxd < (c_float)PROX_DYKSTRA_TOL) break;

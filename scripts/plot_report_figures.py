@@ -1,18 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Generate the result figures used by report.tex.
+"""Render the report's four figures from archived experiment summaries.
 
-Figure contract:
-  Core conclusion: exact constraint generation and decomposition synchronization
-  restore feasibility, while structural launch reductions do not by themselves
-  establish a stable wall-clock speedup.
-  Archetype: quantitative grid.
-  Backend: Python/matplotlib only.
-  Evidence: all rows come from the six strict-verified runs under
-  results/formal/8923fc5; no run is sampled or excluded.
-
-Inputs are read from the archived formal run directory relative to the
-repository root. PDF/SVG are final vector outputs. PNG previews are written to
-the ignored temp_file directory solely for visual QA.
+Read the six formal runs under results/formal/8923fc5 relative to the project
+root. Matplotlib writes PDF/SVG figures to report/figures and PNG previews to
+temp_file/figure_previews.
 """
 
 from __future__ import annotations
@@ -40,7 +31,7 @@ RUN_IDS = {
     "graph": f"graph_{FORMAL_STAMP}",
 }
 
-# 字体：中文正文用宋体，西文与数字用 Times New Roman，与报告正文一致。
+# 中文使用宋体，西文和数字使用 Arial，备用字体为 DejaVu Sans。
 plt.rcParams.update({
     "font.family": ["Arial", "SimSun", "DejaVu Sans"],
     "font.sans-serif": ["Arial", "SimSun", "DejaVu Sans"],
@@ -130,50 +121,22 @@ def figure_launch_count() -> Path:
     colors = [COLOR_SEQ, COLOR_ALT, COLOR_ALT]
     hatches = ["", "//", "\\\\"]
 
-    fig, axes = plt.subplots(1, 2, figsize=(6.2, 2.6))
-    for ax, logscale in zip(axes, (False, True)):
-        bars = ax.bar(
-            labels,
-            values,
-            color=colors,
-            hatch=hatches,
-            edgecolor="black",
-            linewidth=0.6,
-            width=0.55,
-        )
-        ax.set_ylabel("host 侧启动 / 重放调用次数")
-        ax.yaxis.set_major_formatter(FuncFormatter(thousands))
-        ax.grid(axis="y", linewidth=0.35, alpha=0.5)
-        ax.set_axisbelow(True)
-        for spine in ("top", "right"):
-            ax.spines[spine].set_visible(False)
-        for bar, value in zip(bars, values):
-            ax.annotate(
-                thousands(value),
-                xy=(bar.get_x() + bar.get_width() / 2, value),
-                xytext=(0, 2),
-                textcoords="offset points",
-                ha="center",
-                va="bottom",
-                fontsize=8,
-            )
-        if logscale:
-            ax.set_yscale("log")
-            ax.set_ylim(20, 1_000_000)
-            ax.set_title("对数坐标")
-        else:
-            ax.set_ylim(0, seq_launches * 1.22)
-            ax.set_title("线性坐标")
-        ax.text(
-            -0.14,
-            1.03,
-            "(b)" if logscale else "(a)",
-            transform=ax.transAxes,
-            fontsize=9,
-            fontweight="bold",
-            ha="left",
-            va="bottom",
-        )
+    fig, ax = plt.subplots(figsize=(6.2, 2.6))
+    bars = ax.bar(labels, values, color=colors, hatch=hatches,
+                  edgecolor="black", linewidth=0.6, width=0.5)
+    ax.set_ylabel("半空间启动 / 重放提交次数")
+    ax.set_yscale("log")
+    ax.set_ylim(20, 1_000_000)
+    ax.yaxis.set_major_formatter(FuncFormatter(thousands))
+    ax.grid(axis="y", linewidth=0.35, alpha=0.5)
+    ax.set_axisbelow(True)
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    for bar, value in zip(bars, values):
+        ax.annotate(thousands(value),
+                    xy=(bar.get_x() + bar.get_width() / 2, value),
+                    xytext=(0, 3), textcoords="offset points",
+                    ha="center", va="bottom", fontsize=8)
     fig.tight_layout()
     out = save_figure(fig, "fig_launch_count")
     plt.close(fig)
@@ -188,9 +151,9 @@ PHASES = [
     ("equality_s", "等式约束"),
     ("box_s", "盒投影"),
     ("path_l1_s", "路径 L1"),
-    ("pair_l1_s", "pair L1"),
-    ("downside_s", "downside 行"),
-    ("persistent_s", "halfspace sweep"),
+    ("pair_l1_s", "成对偏离预算"),
+    ("downside_s", "下行风险行"),
+    ("persistent_s", "常驻半空间扫描"),
     ("nonneg_s", "非负投影"),
     ("check_s", "可行性检查"),
 ]
@@ -329,8 +292,8 @@ def figure_binding_rounds() -> Path:
     """
     cases = []
     for name, label in (
-        ("binding_n20_N1.json", "$n=20,\\ N=1$"),
-        ("binding_n20_N3.json", "$n=20,\\ N=3$"),
+        ("binding_n20_N1.json", "$n=20,\\ T=1$"),
+        ("binding_n20_N3.json", "$n=20,\\ T=3$"),
     ):
         path = (
             RUN_ROOT
@@ -378,7 +341,7 @@ def figure_binding_rounds() -> Path:
                     edgecolor="black",
                     linewidth=0.5,
                     label=(
-                        "新增 downside 行"
+                        "新增下行风险行"
                         if (case_index == 0 and round_index == 1)
                         else None
                     ),
@@ -405,7 +368,7 @@ def figure_binding_rounds() -> Path:
 
     ax.set_xticks(positions)
     ax.set_xticklabels(tick_labels)
-    ax.set_ylabel("导出的 halfspaces")
+    ax.set_ylabel("导出的耦合约束行数")
     ax.set_ylim(0, max(c["rounds"][-1]["nh_used"] for c in cases) * 1.25)
     ax.grid(axis="y", linewidth=0.35, alpha=0.5)
     ax.set_axisbelow(True)
@@ -494,7 +457,8 @@ def figure_main_comparison() -> Path:
             va="bottom",
         )
 
-    axes[0].set_ylim(1.0, 300.0)
+    # Keep every measured time and its annotation inside the log axes.
+    axes[0].set_ylim(min(1.0, min(times) * 0.5), max(times) * 1.8)
     axes[1].axhline(
         1e-5,
         color="#555555",
@@ -503,7 +467,10 @@ def figure_main_comparison() -> Path:
         label="验收门限 1e-5",
     )
     axes[1].set_ylim(1e-15, 1e6)
-    axes[1].legend(frameon=False, loc="upper right")
+    axes[1].text(
+        0.98, 1e-5, "验收门限 1e-5", transform=axes[1].get_yaxis_transform(),
+        ha="right", va="bottom", fontsize=7.5,
+    )
     for label in axes[0].get_xticklabels() + axes[1].get_xticklabels():
         label.set_rotation(0)
         label.set_fontsize(7.5)

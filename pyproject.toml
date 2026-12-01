@@ -35,7 +35,7 @@ dyan-verify = "scripts.verify_run:main"
 include = ["portfolio*", "experiments*", "scripts*"]
 
 [tool.setuptools.package-data]
-portfolio = ["data/*.csv"]
+portfolio = ["data/*.csv", "data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

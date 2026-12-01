@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Paired timing for MOSEK and structured full-five cuosqp.
 
-Each CSV row contains one paired measurement on a distinct problem seed.
+Each CSV row contains one paired measurement for a requested problem seed.
+Seeds select asset subsets; at the full dataset width they reuse one instance.
 The summary CSV reports mean, median, and a paired 95% confidence interval
 for the ratio ``T_MOSEK / T_cuosqp``.  Both solvers are timed with the same
 scope: for each row MOSEK constructs and solves its task, while cuosqp exports
@@ -416,7 +417,7 @@ def main() -> int:
     parser.add_argument(
         "--seeds",
         default="42,43,44,45,46,47,48,49,50,51",
-        help="comma-separated distinct problem instances",
+        help="comma-separated seeds (not necessarily distinct numeric instances)",
     )
     parser.add_argument("--periods", type=int, default=1)
     parser.add_argument(
@@ -514,7 +515,7 @@ def main() -> int:
             print("\n" + "=" * 60)
             print(
                 f"paired full5 n={n} N={args.periods} "
-                f"instances={len(seeds)}",
+                f"seeds={len(seeds)}",
                 flush=True,
             )
 

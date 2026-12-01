@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -80,11 +81,23 @@ def full5_csv_gate_errors(run_dir: Path) -> list[str]:
         except (OSError, csv.Error) as exc:
             errors.append(f"cannot read {gpu_path.name}: {exc}")
         else:
+            if not rows:
+                errors.append(f"{gpu_path.name} has no run rows")
             for index, row in enumerate(rows, start=2):
-                requested = int(row.get("runs", 1))
-                valid = int(float(row.get("valid_runs", requested)))
+                try:
+                    requested = float(row["runs"])
+                    valid = float(row["valid_runs"])
+                    counts_ok = (
+                        math.isfinite(requested) and requested.is_integer()
+                        and requested > 0 and math.isfinite(valid)
+                        and valid.is_integer() and valid == requested
+                    )
+                except (KeyError, TypeError, ValueError):
+                    counts_ok = False
+                    requested = row.get("runs", "missing")
+                    valid = row.get("valid_runs", "missing")
                 status = row.get("run_status", row.get("status", "unknown"))
-                if status != "completed" or valid != requested:
+                if status != "completed" or not counts_ok:
                     errors.append(
                         f"{gpu_path.name}[{index}]: "
                         f"status={status}, valid_runs={valid}/{requested}"
@@ -140,6 +153,15 @@ def full5_csv_gate_errors(run_dir: Path) -> list[str]:
                         "full5_comparison.csv has unknown method(s): "
                         + ", ".join(bad_methods)
                     )
+                by_instance = {}
+                for row in rows:
+                    by_instance.setdefault(row["instance_id"], []).append(row["method"])
+                for instance, methods in by_instance.items():
+                    if set(methods) != allowed or len(methods) != len(allowed):
+                        errors.append(
+                            f"full5_comparison.csv[{instance}]: "
+                            "requires each of the three methods exactly once"
+                        )
     return errors
 
 
@@ -153,6 +175,9 @@ def summary_gate_errors(run_dir: Path) -> list[str]:
     errors: list[str] = []
     portfolio = run_dir / "portfolio"
     candidates = sorted(portfolio.glob("full5_constraint_generation_*.json"))
+    primary = portfolio / "full5_constraint_generation.json"
+    if primary.is_file():
+        candidates.append(primary)
     binding_dir = portfolio / "binding"
     if binding_dir.is_dir():
         candidates += sorted(binding_dir.glob("binding_*.json"))
@@ -162,17 +187,19 @@ def summary_gate_errors(run_dir: Path) -> list[str]:
         except (OSError, json.JSONDecodeError) as exc:
             errors.append(f"cannot read summary {path.name}: {exc}")
             continue
-        runs = summary.get("runs")
-        if not isinstance(runs, list):
+        runs = summary.get("runs") if isinstance(summary, dict) else None
+        if not isinstance(runs, list) or not runs:
+            errors.append(f"{path.name}: no run records")
             continue
         for index, run in enumerate(runs):
-            if not isinstance(run, dict):
-                continue
             where = f"{path.name}[{index}]"
-            if run.get("success") is False:
-                errors.append(f"{where}: success=false")
-            if run.get("accuracy_gate_ok") is False:
-                errors.append(f"{where}: accuracy_gate_ok=false")
+            if not isinstance(run, dict):
+                errors.append(f"{where}: run record is not a mapping")
+                continue
+            if run.get("success") is not True:
+                errors.append(f"{where}: success is not true")
+            if run.get("accuracy_gate_ok") is not True:
+                errors.append(f"{where}: accuracy_gate_ok is not true")
             if run.get("binding_gate_ok") is False:
                 errors.append(f"{where}: binding_gate_ok=false")
             violated = run.get("violated_1e-5")

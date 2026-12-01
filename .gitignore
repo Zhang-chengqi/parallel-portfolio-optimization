@@ -1,31 +1,32 @@
-# ---- 编译产物（CMake / MSVC / CUDA，build、build_double 等整个忽略）----
+# Build outputs and Python caches
 build*/
-*.obj
 *.o
+*.obj
+*.a
 *.lib
-*.exp
-*.pdb
-*.exe
-*.dll
 *.so
-*.dylib
-*.tlog
-*.recipe
-*.lastbuildstate
-*.vcxproj.user
-*.sln
-
-# ---- Python ----
+*.dll
+*.exe
+*.pdb
 __pycache__/
-*.pyc
-*.pyo
-*.ptf
-.pytest_cache/
+*.py[cod]
 *.egg-info/
-temp/
-temp_file/
+.pytest_cache/
+.venv/
 
-# ---- LaTeX 中间产物 ----
+# Local experiments, temporary files and machine configuration
+results/runs/
+portfolio/results/
+cuosqp/results/
+temp_file/
+.codex/
+.vscode/
+.idea/
+.DS_Store
+*.bin
+*.sol
+
+# LaTeX intermediates; the final report and figures are intentionally included.
 *.aux
 *.log
 *.out
@@ -33,32 +34,3 @@ temp_file/
 *.synctex.gz
 *.fdb_latexmk
 *.fls
-*.pdf
-
-# ---- 本机工具 / 系统杂项 ----
-.codex/
-.DS_Store
-REPORT_PLAN.md
-
-# ---- 实验结果与生成物：只保留源码，不上传运行产物 ----
-results/
-portfolio/results/
-cuosqp/results/
-*.bin
-*.sol
-*.npy
-*.npz
-*.pt
-*.pth
-*.onnx
-
-# ---- report：上传正文源与绘图脚本，不上传导出物 ----
-report/*
-!report/README.md
-!report/scripts/
-!report/report.tex
-!report/formal_values.tex
-!report/result_audit.md
-!report/school.png
-# 图 PDF 与正文 PDF 暂不跟踪；克隆后运行 scripts/plot_report_figures.py 生成。
-report/figures/*

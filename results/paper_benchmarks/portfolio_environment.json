@@ -1,0 +1,32 @@
+{
+  "python": "3.10.21",
+  "packages": {
+    "numpy": "1.26.4",
+    "scipy": "1.15.3",
+    "pandas": "2.3.3",
+    "Mosek": "11.2.4"
+  },
+  "cpu": "Intel(R) Xeon(R) Gold 6326 CPU @ 2.90GHz",
+  "gpu": "NVIDIA GeForce RTX 4090, 535.183.01, 24564 MiB",
+  "threads": {
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": null
+  },
+  "binaries_sha256": {
+    "solver_cli_double": "8e0f8bdd60777d0eed5a693351596c36ef03281147d65a8c2d0e2881a6f88ea5",
+    "solver_cli_cpu": "f0186145616457ea182b70541ad84075ba08e531b78cccb929f75cfef74424fd",
+    "full5_gpu_solver_double": "1cc11f569b034d3f068b112beae731f8665a3acea360b7ea157cd930de809997"
+  },
+  "scripts_sha256": {
+    "portfolio/benchmarks/portfolio_case.py": "61a3b4740402029da30cfd2306b1e512ffafdc1578320432e982210c5a969fa8",
+    "portfolio/benchmarks/paper_accuracy.py": "d02a2325fc62470d4b314108b5ac01726fe495242d7875e99aa54c2ed45b8950",
+    "portfolio/benchmarks/full5_gpu_structured.py": "b18b2d7eb1b662ab5ec8db1030ccf4da2e86ee0a5fb395caa0d4693a35be5c44",
+    "portfolio/solvers/full5_problem.py": "77e70062d2e4b38be102ce88088d88d2864641a9b73ee28eed24656cbfcd2205",
+    "portfolio/solvers/portfolio_problem.py": "0b7b34174a24d17306a7438f5c5b9f9aa1b88b8439ea8f8a2097b721625708c7",
+    "portfolio/benchmarks/full5_reference.py": "a82d2a29a8bfb2ab859d5cc9319470a010ee8b7bf82aadb54a3bb9d778ffdace"
+  },
+  "returns_sha256": "5dcfc90be069bc329bbf92988ac5c718c4b69a1eb18f54cb8bc544c953a64a28",
+  "shell_nvcc": "Cuda compilation tools, release 12.1, V12.1.105",
+  "binary_build_nvcc": "Cuda compilation tools, release 12.2, V12.2.91"
+}

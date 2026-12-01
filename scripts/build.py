@@ -182,9 +182,8 @@ def main() -> int:
     )
     if needs_cuda and not cuda_compiler and not args.dry_run:
         raise SystemExit(
-            "nvcc was not found. Load the CUDA module first, for example:\n"
-            "  source /etc/profile.d/lmod.sh\n"
-            "  ml CUDA/12.2.0"
+            "nvcc was not found in PATH. Configure the CUDA toolkit's bin "
+            "directory in PATH before building."
         )
     if needs_cuda and not cuda_root and not args.dry_run:
         raise SystemExit(

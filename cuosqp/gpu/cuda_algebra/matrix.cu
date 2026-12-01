@@ -163,6 +163,7 @@ void OSQPMatrix_update_values(OSQPMatrix *M, const c_float *Mx_new,
 
 void OSQPMatrix_mult_scalar(OSQPMatrix *A, c_float sc) {
     csr_mult_scalar(A->S, sc);
+    if (A->At) csr_mult_scalar(A->At, sc);
     /* For P (symmetric), the triu values cache should also be scaled */
     if (A->symmetric && A->d_P_triu_val) {
         cuda_vec_mult_sc(A->d_P_triu_val, sc, A->P_triu_nnz);
@@ -172,6 +173,8 @@ void OSQPMatrix_mult_scalar(OSQPMatrix *A, c_float sc) {
 void OSQPMatrix_lmult_diag(OSQPMatrix *A, const OSQPVectorf *L) {
     /* A = diag(L) * A — multiply each row i by L[i] */
     csr_lmult_diag(A->S, L->d_val);
+    // (L A)^T = A^T L: keep the stored transpose consistent with A.
+    if (A->At) csr_rmult_diag(A->At, L->d_val);
     /* For P, also update triu values cache (re-extract from full) */
     if (A->symmetric && A->d_P_triu_val) {
         /* Actually, after lmult_diag the full CSR P has the new values.
@@ -207,6 +210,7 @@ void OSQPMatrix_lmult_diag(OSQPMatrix *A, const OSQPVectorf *L) {
 void OSQPMatrix_rmult_diag(OSQPMatrix *A, const OSQPVectorf *R) {
     /* A = A * diag(R) — multiply each column j by R[j] */
     csr_rmult_diag(A->S, R->d_val);
+    if (A->At) csr_lmult_diag(A->At, R->d_val);
     if (A->symmetric && A->d_P_triu_val) {
         cuda_vec_gather(A->P_triu_nnz, A->S->val, A->d_P_triu_val, A->d_P_triu_to_full_ind);
     }
@@ -266,16 +270,15 @@ __global__ void col_norm_inf_kernel(c_float *E, const c_int *col_ind,
                                       const c_float *val, c_int nnz) {
     c_int k = blockIdx.x * blockDim.x + threadIdx.x;
     if (k < nnz) {
-        c_float a = fabsf(val[k]);
-        /* atomicMax on float requires int reinterpretation */
-        int *addr = (int*)(E + col_ind[k]);
-        int old, assumed;
-        int a_int = *((int*)&a);
-        do {
-            assumed = old = *addr;
-            int newv = (assumed > a_int) ? assumed : a_int;
-            old = atomicCAS(addr, assumed, newv);
-        } while (old != assumed);
+        c_float a = fabs(val[k]);
+        /* Positive IEEE values preserve order as unsigned integer bits.
+         * The atomic width must match the configured scalar precision. */
+#ifdef DFLOAT
+        atomicMax((unsigned int*)(E + col_ind[k]), __float_as_uint(a));
+#else
+        atomicMax((unsigned long long*)(E + col_ind[k]),
+                  (unsigned long long)__double_as_longlong(a));
+#endif
     }
 }
 
@@ -296,7 +299,7 @@ __global__ void row_norm_inf_kernel(c_float *E, const c_int *row_ptr,
     if (i < m) {
         c_float mx = 0.0f;
         for (c_int k = row_ptr[i]; k < row_ptr[i+1]; k++) {
-            c_float a = fabsf(val[k]);
+            c_float a = fabs(val[k]);
             if (a > mx) mx = a;
         }
         E[i] = mx;

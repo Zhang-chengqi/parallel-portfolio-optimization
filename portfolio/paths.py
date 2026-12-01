@@ -14,14 +14,14 @@ def run_root() -> Path:
     configured = os.environ.get("DYAN_RUN_ROOT")
     if configured:
         return Path(configured).expanduser().resolve()
-    return (Path.home() / "runs" / "dyan").resolve()
+    return (PROJECT_ROOT / "results" / "runs").resolve()
 
 
 def run_dir(create: bool = False) -> Path:
     """Return the current run directory.
 
     ``scripts/run_all.py`` sets ``DYAN_RUN_DIR`` for every child process.
-    Standalone commands fall back to ``~/runs/dyan/manual``.
+    Standalone commands fall back to ``results/runs/manual`` in the project.
     """
     configured = os.environ.get("DYAN_RUN_DIR")
     path = (

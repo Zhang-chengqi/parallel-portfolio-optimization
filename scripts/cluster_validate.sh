@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="${1:-$PWD}"
+ROOT="$(cd "${1:-$PWD}" && pwd)"
 GPU="${2:-0}"
-RUN_ROOT="${RUN_ROOT:-$HOME/runs/dyan}"
-# Run ids default to the current date.  They are internal archive names and
-# must not carry release numbers into the public documentation.
+RUN_ROOT="${RUN_ROOT:?Set RUN_ROOT to a writable directory outside the source checkout}"
+RUN_ROOT="$(python -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).expanduser().resolve())' "$RUN_ROOT")"
+# Date-based run identifiers group the generated experiment archives.
 STAMP="${STAMP:-$(date +%Y%m%d)}"
 PERSISTENT_RUN="${PERSISTENT_RUN:-persistent_${STAMP}}"
 MULTIPERIOD_RUN="${MULTIPERIOD_RUN:-multiperiod_${STAMP}}"
@@ -13,36 +13,42 @@ BINDING_RUN="${BINDING_RUN:-binding_${STAMP}}"
 GRAPH_RUN="${GRAPH_RUN:-graph_${STAMP}}"
 CONFORMANCE_RUN="${CONFORMANCE_RUN:-conformance_${STAMP}}"
 MAIN_RUN="${MAIN_RUN:-main_${STAMP}}"
-AUDIT_RUN="${AUDIT_RUN:-cluster_audit_${STAMP}.md}"
+AUDIT_RUN="${AUDIT_RUN:-experiment_audit_${STAMP}.md}"
 RUN_BINDING="${RUN_BINDING:-1}"
 RUN_GRAPH="${RUN_GRAPH:-1}"
 FORMAL="${FORMAL:-1}"
 BUILD_METADATA="${BUILD_METADATA:-$ROOT/cuosqp/build/build_metadata.json}"
+BUILD_METADATA="$(python -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).expanduser().resolve())' "$BUILD_METADATA")"
 export CUOSQP_BUILD_METADATA="$BUILD_METADATA"
 
 cd "$ROOT"
 
-echo "[cluster] root=$ROOT gpu=$GPU"
-echo "[cluster] source=$(git -c safe.directory="$ROOT" -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+echo "[validation] root=$ROOT gpu=$GPU"
+echo "[validation] source=$(git -c safe.directory="$ROOT" -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 python scripts/cluster_preflight.py \
   --project-root "$ROOT" \
   --run-root "$RUN_ROOT" \
   --gpu "$GPU"
-python -c "from scripts.run_all import project_fingerprint; print('[cluster] fingerprint=' + project_fingerprint())"
+python -c "from scripts.run_all import project_fingerprint; print('[validation] fingerprint=' + project_fingerprint())"
 
 VERIFY_ARGS=(
   --require-build-provenance
   --require-external-run-root
 )
 if [[ "$FORMAL" == "1" ]]; then
+  if ! git -c safe.directory="$ROOT" -C "$ROOT" rev-parse --verify HEAD >/dev/null 2>&1; then
+    echo "[validation] error: formal validation requires a committed Git source tree"
+    echo "[validation] commit the source first, or use FORMAL=0 for a diagnostic run"
+    exit 1
+  fi
   if [[ -n "$(git -c safe.directory="$ROOT" -C "$ROOT" status --porcelain --untracked-files=all)" ]]; then
-    echo "[cluster] error: formal validation requires a clean Git worktree"
-    echo "[cluster] use FORMAL=0 only for a non-reportable diagnostic run"
+    echo "[validation] error: formal validation requires a clean Git worktree"
+    echo "[validation] use FORMAL=0 only for a non-reportable diagnostic run"
     exit 1
   fi
   VERIFY_ARGS+=(--require-clean-git)
 else
-  echo "[cluster] warning: FORMAL=0 diagnostic run; results are not reportable"
+  echo "[validation] warning: FORMAL=0 diagnostic run; results are not reportable"
 fi
 
 python -m pytest -q
@@ -50,7 +56,7 @@ python -m compileall -q portfolio scripts experiments tests
 python -m pyflakes portfolio scripts experiments tests
 
 # Build the single-precision and double-precision CUDA solvers used by the
-# structured full5 runners. The cluster build script detects the CUDA toolkit
+# structured full5 runners. The build script detects the CUDA toolkit
 # and compute capability.
 python scripts/build.py --skip-cpu --skip-um --metadata-out "$BUILD_METADATA"
 
@@ -145,15 +151,15 @@ if [[ "${CHECK_REPORT_VALUES:-0}" == "1" ]]; then
     --check
 fi
 
-echo "[cluster] validation complete"
-echo "[cluster] conformance: $RUN_ROOT/$CONFORMANCE_RUN"
-echo "[cluster] main:        $RUN_ROOT/$MAIN_RUN"
-echo "[cluster] persistent:  $RUN_ROOT/$PERSISTENT_RUN"
-echo "[cluster] multiperiod: $RUN_ROOT/$MULTIPERIOD_RUN"
+echo "[validation] validation complete"
+echo "[validation] conformance: $RUN_ROOT/$CONFORMANCE_RUN"
+echo "[validation] main:        $RUN_ROOT/$MAIN_RUN"
+echo "[validation] persistent:  $RUN_ROOT/$PERSISTENT_RUN"
+echo "[validation] multiperiod: $RUN_ROOT/$MULTIPERIOD_RUN"
 if [[ "$RUN_BINDING" == "1" ]]; then
-  echo "[cluster] binding:     $RUN_ROOT/$BINDING_RUN"
+  echo "[validation] binding:     $RUN_ROOT/$BINDING_RUN"
 fi
 if [[ "$RUN_GRAPH" == "1" ]]; then
-  echo "[cluster] graph:       $RUN_ROOT/$GRAPH_RUN"
+  echo "[validation] graph:       $RUN_ROOT/$GRAPH_RUN"
 fi
-echo "[cluster] audit:       $RUN_ROOT/$AUDIT_RUN"
+echo "[validation] audit:       $RUN_ROOT/$AUDIT_RUN"

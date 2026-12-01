@@ -1,0 +1,2 @@
+family,size,seed,n,m,nnz,method,status,iter,setup_s,solve_s,solver_total_s,wall_s,objective,violation,problem_sha256,diagnostic,record_complete,worker
+Equality,3727,8,3727,1863,14932039,GPU,error,,,,,4.333616931922734,,,cfca1da415cf6af301073336071173c44aa69ac2f16e790e9571ad116188ca72,cuOSQP solver_cli failed with return code -6: [cuBLAS ERROR] cuosqp/gpu/cuda_utils.cu:10 1,1,1

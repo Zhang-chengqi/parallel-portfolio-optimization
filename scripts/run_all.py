@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run reproducible experiment profiles and archive all outputs under ~/runs."""
+"""Run experiment profiles and archive outputs in the configured run root."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from portfolio.binaries import find_cuosqp_binary
 from portfolio.instances import instance_family
+from portfolio.paths import run_root as default_run_root
 from portfolio.provenance import collect_build_provenance
 from experiments.registry import EXPERIMENTS, dependency_order
 
@@ -1048,11 +1049,13 @@ def fingerprint_input_paths() -> list[Path]:
         ".toml",
         ".csv",
         ".ini",
+        ".in",
+        ".cmake",
     }
     # Only inputs that can change a numeric result belong to the fingerprint:
     # the problem builder, the solver, the experiment registry, and the two
     # orchestration scripts that define the experiment commands and the build.
-    # Report, verification, audit and cluster-wrapper scripts are deliberately
+    # Report, verification, audit and validation-wrapper scripts are deliberately
     # excluded, so editing them cannot invalidate an unchanged snapshot.
     included_roots = (
         "portfolio",
@@ -1107,7 +1110,12 @@ def fingerprint_input_paths() -> list[Path]:
             continue
         if path.name in {"qdldl_types.h", "qdldl_version.h"}:
             continue
-        if path.name != "CMakeLists.txt" and path.suffix not in suffixes:
+        is_instance_manifest = (
+            path.relative_to(PROJECT_ROOT).as_posix()
+            == "portfolio/data/instance_manifest.json"
+        )
+        if (path.name != "CMakeLists.txt" and path.suffix not in suffixes
+                and not is_instance_manifest):
             continue
         selected.append(path)
     return selected
@@ -1253,24 +1261,35 @@ def step_state_path(run_dir: Path, step_name: str) -> Path:
     return run_dir / "state" / f"{step_name}.json"
 
 
-def step_is_complete(run_dir: Path, step_name: str, command=None) -> bool:
+def matching_step_state(run_dir: Path, step_name: str, command=None):
+    """Reuse rows only when both the numeric inputs and command agree."""
     path = step_state_path(run_dir, step_name)
-    if not path.exists():
-        return False
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(state, dict):
+        return None
+    if state.get("project_fingerprint") != project_fingerprint():
+        return None
+    if command is not None:
+        previous = state.get("command")
+        if not isinstance(previous, list):
+            return None
+        # --resume changes execution strategy, not the generated instance.
+        if ([item for item in previous if item != "--resume"]
+                != [item for item in command if item != "--resume"]):
+            return None
+    return state
+
+
+def step_is_complete(run_dir: Path, step_name: str, command=None) -> bool:
     metadata = EXPERIMENTS.get(step_name)
     if metadata is not None and metadata.outputs:
         if any(not (run_dir / output).exists() for output in metadata.outputs):
             return False
-    try:
-        state = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return False
-    if command is not None and state.get("command") != command:
-        return False
-    return (
-        state.get("status") == "ok"
-        and state.get("project_fingerprint") == project_fingerprint()
-    )
+    state = matching_step_state(run_dir, step_name, command)
+    return state is not None and state.get("status") == "ok"
 
 
 def write_step_state(
@@ -1479,7 +1498,7 @@ def main() -> int:
     run_root = (
         Path(args.run_root).expanduser().resolve()
         if args.run_root
-        else (Path.home() / "runs" / "dyan").resolve()
+        else default_run_root()
     )
     run_id = args.run_id or args.profile
     run_dir = run_root / run_id
@@ -1544,7 +1563,8 @@ def main() -> int:
         metadata = EXPERIMENTS.get(step.name)
         if metadata is not None:
             step.group = metadata.group
-        if args.resume and not args.overwrite and step.name in RESUMABLE_STEPS:
+        if (args.resume and not args.overwrite and step.name in RESUMABLE_STEPS
+                and matching_step_state(run_dir, step.name, step.command) is not None):
             if "--resume" not in step.command:
                 step.command.append("--resume")
         step_env = child_env.copy()
@@ -1553,15 +1573,17 @@ def main() -> int:
         if args.resume and not args.overwrite and step_is_complete(
             run_dir, step.name, command=step.command
         ):
-            print(f"\n[skip] {step.name}: completed state found")
+            print(f"\n[reuse] {step.name}: completed state found")
+            completed_state = matching_step_state(run_dir, step.name, step.command)
             manifest["steps"].append(
                 {
                     "name": step.name,
                     "command": step.command,
                     "returncode_ok": True,
-                    "elapsed_s": 0.0,
-                    "log": str(log_path),
-                    "skipped": True,
+                    "elapsed_s": completed_state.get("elapsed_s", 0.0),
+                    "log": completed_state.get("log", str(log_path)),
+                    "project_fingerprint": completed_state["project_fingerprint"],
+                    "reused": True,
                 }
             )
             if not args.dry_run:

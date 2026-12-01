@@ -11,6 +11,7 @@ from portfolio.benchmarks.run_large_scale import generate_large_problem, mosek_s
 from portfolio.solvers.cuosqp_solver import solve as cuosqp_solve
 from portfolio.solvers.portfolio_problem import _pair_index
 from portfolio.solvers.scan_problems import max_violation
+from portfolio.benchmarks.full5_stats import summarize_times
 
 
 def generate_mosek_pair(prob):
@@ -127,8 +128,7 @@ def main():
                 else:
                     failures.append(
                         "mosek:" + str(rm.get("status") if rm else "failed"))
-            mosek_mean = float(np.mean(mosek_times)) if mosek_times else 0
-            mosek_std = float(np.std(mosek_times)) if mosek_times else 0
+            mosek_mean, mosek_std = summarize_times(mosek_times) if mosek_times else (0.0, 0.0)
             rm_ok = bool(rm) and rm.get("status") in ("optimal", "solved")
             if rm_ok:
                 print(
@@ -182,8 +182,7 @@ def main():
                     failures.append("cuOSQP:solved inaccurate")
                 else:
                     failures.append("cuOSQP:" + str(status or "failed"))
-            cu_mean = float(np.mean(cu_times)) if cu_times else 0
-            cu_std = float(np.std(cu_times)) if cu_times else 0
+            cu_mean, cu_std = summarize_times(cu_times) if cu_times else (0.0, 0.0)
             print(
                 f"  cuOSQP: status={rc.get('status') if rc else 'failed'} "
                 f"iter={rc.get('iter', 0) if rc else 0} "

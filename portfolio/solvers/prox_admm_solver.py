@@ -340,7 +340,7 @@ def prox_admm_solve(prob, rho=1.0, sigma=1.0, alpha_relax=1.6,
     z = np.zeros(nz)
     y = np.zeros(nz)
     t0 = time.perf_counter()
-    primal_res = INF
+    primal_res = dual_res = INF
     for it in range(max_iter):
         x_prev = x.copy()
         rhs = np.zeros(nv)
@@ -361,26 +361,31 @@ def prox_admm_solve(prob, rho=1.0, sigma=1.0, alpha_relax=1.6,
         y[n:] += rho_a * (Mx[n:] - z_new[n:])
         z = z_new
         primal_res = np.linalg.norm(Mx - z, np.inf)
+        # KKT stationarity also detects feasible iterates still moving under
+        # the proximal regularization in the x-update.
+        stationarity = P_diag * x + q + A.T @ y[n:]
+        stationarity[off_w:off_w + n] += y[:n]
+        dual_res = np.linalg.norm(stationarity, np.inf)
         if verbose and (it % 500 == 0 or it < 5):
             print(f"  iter {it}: primal_res={primal_res:.2e}", flush=True)
-        if primal_res < tol and it > 10:
+        if primal_res < tol and dual_res < tol and it > 10:
             break
     elapsed = time.perf_counter() - t0
     w = x[off_w:off_w + n]
     obj_quad = 0.5 * np.dot(P_diag * x, x) + np.dot(q, x)
     obj_l1_dev = kappa_dev * np.sum(np.abs(w - v))
-    obj_l1_pair = kappa_pair * np.sum(np.abs(
-        w[:, None] - w[None, :])) / 2.0 if kappa_pair > 0 else 0.0
+    obj_l1_pair = kappa_pair * pair_l1_norm_fast(w) if kappa_pair > 0 else 0.0
     obj = obj_quad + obj_l1_dev + obj_l1_pair
     # Violation with original (unscaled) constraints
     Ax_orig = A_orig @ x
     viol = float(np.sum(np.maximum(0, Ax_orig - u_orig)) +
                  np.sum(np.maximum(0, l_orig - Ax_orig)))
     return {
-        "status": "solved" if primal_res < tol else "max_iter",
+        "status": "solved" if primal_res < tol and dual_res < tol else "max_iter",
         "iter": it + 1, "time_s": elapsed,
         "x": x, "w": w, "obj": obj, "viol": viol,
         "primal_res": primal_res,
+        "dual_res": dual_res,
     }
 # === MOSEK solver ===
 

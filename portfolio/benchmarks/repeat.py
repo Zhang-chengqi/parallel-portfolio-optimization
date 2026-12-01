@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import math
 
-import numpy as np
+from portfolio.benchmarks.full5_stats import summarize_times
 
 
 def run_repeated(
@@ -16,6 +17,8 @@ def run_repeated(
     **kwargs,
 ):
     """Run a solver and report both timing statistics and failure accounting."""
+    if runs < 1:
+        raise ValueError("runs must be at least 1")
     times = []
     failures = []
     last_any = None
@@ -33,13 +36,16 @@ def run_repeated(
             continue
         last_any = result
         status = result.get("status", "unknown") if result else "missing"
-        if result is not None and status in success_statuses:
-            times.append(result.get("time_s", float("nan")))
+        try:
+            timing = float(result.get("time_s")) if result else float("nan")
+        except (TypeError, ValueError):
+            timing = float("nan")
+        if status in success_statuses and math.isfinite(timing) and timing >= 0:
+            times.append(timing)
             last_success = result
         else:
-            failures.append(status)
-    mean = float(np.mean(times)) if times else 0.0
-    std = float(np.std(times)) if times else 0.0
+            failures.append("invalid timing" if status in success_statuses else status)
+    mean, std = summarize_times(times) if times else (0.0, 0.0)
     return {
         "result": last_success if last_success is not None else last_any,
         "last_success": last_success,
@@ -76,7 +82,8 @@ def result_is_success(result) -> bool:
 
 def _as_count(value):
     try:
-        return int(float(value))
+        parsed = float(value)
+        return int(parsed) if math.isfinite(parsed) and parsed.is_integer() else None
     except (TypeError, ValueError):
         return None
 
@@ -97,5 +104,5 @@ def is_complete_run(
     if valid is None or valid <= 0:
         return False
     if requested is None:
-        return True
+        return row.get(requested_key) in (None, "")
     return valid == requested

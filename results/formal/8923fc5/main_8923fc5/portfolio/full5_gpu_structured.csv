@@ -1,0 +1,2 @@
+n,N,months,vars,cons,halfspaces,run_status,solver_status,time_mean_s,time_std_s,runs,valid_runs,max_violation,obj,mosek_obj,obj_gap,outer,primal_res,dual_res,feas_res,dykstra_iters,feas_tol
+1000,1,240,1002000,1505503,1004,completed,converged,3.292288,0.091715,10,10,2.287e-14,-6.9999600086e-01,-6.9999402690e-01,2.820e-06,3,8.841e-06,1.388e-16,0.000e+00,60,1.000e-05

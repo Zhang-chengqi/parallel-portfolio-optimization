@@ -1,63 +1,42 @@
-# report — 论文正文与图表
+# 报告
 
-本目录包含研究报告的 LaTeX 正文、绘图脚本和正文引用的图。
+[report.pdf](report.pdf) 为中文结题报告；[report.tex](report.tex) 为
+UTF-8 with BOM 源码，目录、公式、表格和引用图均随项目提供。
 
-| 文件 | 说明 |
-|---|---|
-| `report.tex` | 当前正式中文报告，含学校封面、页眉与目录（UTF-8 with BOM，请保持该编码） |
-| `formal_values.tex` | 从正式 `full5_comparison.csv` 生成的正文数值宏，纳入 Git |
-| `report.pdf` | 本地编译产物，不纳入 Git |
-| `figures/fig_main_comparison.pdf` | 主实例三方法对比，本地生成，不纳入 Git |
-| `figures/fig_launch_count.pdf` | host 侧启动/replay 次数，本地生成，不纳入 Git |
-| `figures/fig_phase_time.pdf` | 阶段时间分解，本地生成，不纳入 Git |
-| `figures/fig_binding_rounds.pdf` | binding 逐轮进展，本地生成，不纳入 Git |
-| `school.png` | 封面校徽 |
-| `archive/report_legacy.tex` | 旧版正文，仅作本地历史记录，不纳入 Git |
-| `scripts/` | 早期实验绘图脚本，读取运行目录下的 CSV |
-| `draft_v2.md` | 早期方法摘要草稿，仅作本地历史记录，不纳入 Git |
-| `result_audit.md` | 当前结果效力审计与历史批次边界，纳入 Git |
+## 核对与重画
+
+在项目根目录运行：
+
+```bash
+python scripts/formal_report_values.py \
+  --comparison results/formal/8923fc5/main_8923fc5/portfolio/full5_comparison.csv --check
+python scripts/plot_report_figures.py
+python scripts/plot_paper_benchmarks.py
+python scripts/plot_seven_benchmarks.py
+python -m pytest tests/test_release_results.py tests/test_seven_benchmark_results.py -q
+```
+
+绘图读取历史运行摘要和逐次测量记录，输出 PDF/SVG 到 `report/figures/`，
+并生成七类基准、资源、五资产求解质量和百万变量持仓核验表。因子组合持仓、
+五资产配置图和完整调用阶段图均由保存的数据生成。
+重画时将预览输出到 `temp_file/figure_previews/`，用于渲染检查。
+测试由五资产完整解向量重算持仓目标、原始预算和展开 QP 的误差，
+另以多期、非统一系数实例检查这些指标与最小正负部分解的一致性。
+七类基准的 2100 条调用记录、生成器校验和重跑命令见
+[完整基准说明](../results/seven_benchmarks/README.md)；投资组合应用及历史批次见
+[应用实验说明](../results/paper_benchmarks/README.md)。
+绘图使用 Arial、SimSun，缺少时由 matplotlib 后备字体处理；中文重画应先
+准备中文字体，随附 PDF/SVG 可以直接使用。
 
 ## 编译
 
+需要支持中文的 XeLaTeX/CTeX 和正文使用的 LaTeX 包。从 `report/` 目录执行：
+
 ```bash
-cd report
 xelatex -interaction=nonstopmode -halt-on-error report.tex
-xelatex -interaction=nonstopmode -halt-on-error report.tex   # 第二遍解决交叉引用
-xelatex -interaction=nonstopmode -halt-on-error report.tex   # 第三遍确保目录页码稳定
+xelatex -interaction=nonstopmode -halt-on-error report.tex
 ```
 
-要求 TeX Live（含 `ctex`、`titlesec`、`fancyhdr`、`bookmark`）与系统中的
-宋体、Times New Roman 字体。正文引用的四幅图由
-仓库根目录的 `scripts/plot_report_figures.py` 生成。
-
-## 生成正文的图
-
-```bash
-cd ..
-python scripts/plot_report_figures.py
-```
-
-该脚本默认读取 `results/formal/8923fc5/` 下六个已验证 run，不需要 GPU，也不
-需要重新求解。图内标签使用中文字体和 Arial，方法名保留英文；PDF/SVG 是
-正式矢量产物，PNG 只写到忽略目录做视觉检查。
-
-图 PDF 与正文 PDF 不纳入 Git：克隆仓库后需要先把集群正式运行结果复制到
-`results/formal/8923fc5/`，再运行上面的脚本生成图，最后执行 `xelatex`
-编译正文。归档运行结果目录同样不在仓库内。
-
-## 论文数字的来源
-
-正文表格与图的所有数值都来自同一正式结果归档，其代码版本、提交号、指纹、
-复现命令与逐字段核对方式记录在仓库根目录的 `REPRODUCIBILITY.md`。正文不
-出现运行目录名或版本标签；需要复核时以该文件为准。
-
-主实验时间、区间、目标值、violation 和跨方法比值由
-`formal_values.tex` 统一提供。正式结果更新后运行：
-
-```bash
-python scripts/formal_report_values.py \
-  --comparison results/formal/<commit-prefix>/main_<commit-prefix>/portfolio/full5_comparison.csv
-python scripts/formal_report_values.py \
-  --comparison results/formal/<commit-prefix>/main_<commit-prefix>/portfolio/full5_comparison.csv \
-  --check
-```
+字体随 CTeX 的平台配置选择。修改源码前后保持 UTF-8 BOM；改数字时先与
+原始结果核对。历史批次数字由 `formal_values.tex` 提供，持仓及新补测表由
+`portfolio_rows.tex` 提供，七类基准结果由 `seven_results.tex` 提供。

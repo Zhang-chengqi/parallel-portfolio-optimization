@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Exact full five-constraint portfolio QP builder.
 
-This module keeps the full sol_constraints.pdf structure:
+This module implements the five-constraint portfolio model in report/report.tex:
 
   objective:
     -sum_i alpha_i' w_i + sum_i w_i' A_i w_i
     + kappa_dev * sum_i |w_i - v_i|
     + kappa_pair * sum_{i<j} |w_i - w_j|
 
-  ``alpha_i`` may be supplied per asset and period.  The source material does
-  not specify the numerical construction of ``A_i``; when no matrices are
-  supplied this builder uses ``A_i = var(r_i) I_N`` as a documented,
-  positive-semidefinite default.  It never identifies alpha_i with the
-  constraint (3) return vector r_i.  The PDF permits separate references
+  ``alpha_i`` may be supplied per asset and period; each asset may also
+  supply an ``N``-by-``N`` risk matrix ``A_i`` across its periods.
+  The default risk matrix is the positive-semidefinite ``var(r_i) I_N``.
+  Objective scores ``alpha_i`` and the constraint (3) return vector ``r_i``
+  are independent parameters.  The model permits separate references
   ``v_i`` in the objective and ``u_i`` in constraints (4)-(5).  This builder
   uses the explicit instance policy ``v_i = u_i = w0`` so the same exact
   positive/negative decomposition can be shared by both groups.

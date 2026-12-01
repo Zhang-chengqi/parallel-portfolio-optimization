@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Validate cluster prerequisites before starting a long formal run."""
+"""Validate Linux/CUDA prerequisites before starting the experiment suite."""
 
 from __future__ import annotations
 
 import argparse
 import importlib.util
-import os
 import platform
 import shutil
 import subprocess
@@ -91,7 +90,7 @@ def main() -> int:
 
     errors: list[str] = []
     if platform.system() != "Linux":
-        errors.append("formal preflight must run on the Linux cluster")
+        errors.append("the experiment validation workflow requires Linux")
     release_path = Path("/etc/os-release")
     if release_path.is_file():
         release = parse_os_release(
@@ -102,10 +101,8 @@ def main() -> int:
             f"{release.get('NAME', 'unknown')} "
             f"{release.get('VERSION_ID', '')}".rstrip()
         )
-        if release.get("ID") != "ubuntu":
-            errors.append("formal environment must be Ubuntu")
     else:
-        errors.append("cannot read /etc/os-release")
+        print(f"[preflight] OS: {platform.system()} {platform.release()}")
     if sys.version_info < (3, 10):
         errors.append("Python 3.10 or newer is required")
     if not args.gpu.strip():
@@ -127,8 +124,6 @@ def main() -> int:
         "nvcc",
         "nvidia-smi",
         "git",
-        "rsync",
-        "tmux",
     ):
         path = check_command(command)
         if path is None:
@@ -167,18 +162,16 @@ def main() -> int:
 
     nvidia_smi = shutil.which("nvidia-smi")
     if nvidia_smi:
-        env = os.environ.copy()
-        env["CUDA_VISIBLE_DEVICES"] = args.gpu
         try:
             gpu_output = subprocess.check_output(
                 [
                     nvidia_smi,
+                    "--id", args.gpu,
                     "--query-gpu=name,memory.total,compute_cap",
                     "--format=csv,noheader",
                 ],
                 text=True,
                 stderr=subprocess.STDOUT,
-                env=env,
             ).strip()
         except (OSError, subprocess.CalledProcessError) as exc:
             errors.append(f"cannot query selected GPU: {exc}")

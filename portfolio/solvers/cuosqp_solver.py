@@ -41,6 +41,8 @@ def solve(P_csc, q_vec, A_csc, l_vec, u_vec, gpu=True, rho=None, sigma=None,
     kappa_dev, kappa_pair: L1 penalty weights.
     """
     wall_t0 = time.perf_counter()
+    if precision not in ("single", "double"):
+        raise ValueError("precision must be 'single' or 'double'")
     cli = _find_cli(precision=precision, cpu=not gpu)
     P = _triu_csc(P_csc); A = A_csc.tocsc()
     n, m = P.shape[1], A.shape[0]
@@ -48,8 +50,12 @@ def solve(P_csc, q_vec, A_csc, l_vec, u_vec, gpu=True, rho=None, sigma=None,
     dtype_code = 1 if precision == "double" else 0
 
     use_prox = prox_v is not None and n_prox > 0
+    custom_settings = any(value is not None for value in (rho, sigma, eps))
+    rho_value = float(0.1 if rho is None else rho)
+    sigma_value = float((0.1 if use_prox else 1e-4) if sigma is None else sigma)
+    eps_value = float(-1.0 if eps is None else eps)
     header_a_nnz = -2 if use_prox else (
-        -1 if rho is not None and sigma is not None else A.nnz
+        -1 if custom_settings else A.nnz
     )
 
     temp_file = tempfile.NamedTemporaryFile(
@@ -59,25 +65,23 @@ def solve(P_csc, q_vec, A_csc, l_vec, u_vec, gpu=True, rho=None, sigma=None,
     )
     tmp = temp_file.name
     temp_file.close()
-    with open(tmp, "wb") as f:
-        f.write(struct.pack(
-            "<iiiiii", MAGIC, n, m, P.nnz, header_a_nnz, dtype_code))
-        if use_prox:
-            f.write(struct.pack("<ii", 1, n_prox))
-            f.write(struct.pack("<fffff", float(kappa_dev), float(kappa_pair),
-                                float(rho if rho else 0.1), float(sigma if sigma else 0.1),
-                                float(eps if eps else -1.0)))
-            f.write(struct.pack("<i", A.nnz))
-            prox_v.astype(value_dtype).tofile(f)
-        elif rho is not None and sigma is not None:
-            f.write(struct.pack("<fffi", float(rho), float(sigma),
-                                float(eps if eps else -1.0), A.nnz))
-        q_vec.astype(value_dtype).tofile(f)
-        P.data.astype(value_dtype).tofile(f); P.indices.astype(np.int32).tofile(f); P.indptr.astype(np.int32).tofile(f)
-        l_vec.astype(value_dtype).tofile(f); u_vec.astype(value_dtype).tofile(f)
-        A.data.astype(value_dtype).tofile(f); A.indices.astype(np.int32).tofile(f); A.indptr.astype(np.int32).tofile(f)
-
     try:
+        with open(tmp, "wb") as f:
+            f.write(struct.pack(
+                "<iiiiii", MAGIC, n, m, P.nnz, header_a_nnz, dtype_code))
+            if use_prox:
+                f.write(struct.pack("<ii", 1, n_prox))
+                f.write(struct.pack("<fffff", float(kappa_dev), float(kappa_pair),
+                                    rho_value, sigma_value, eps_value))
+                f.write(struct.pack("<i", A.nnz))
+                prox_v.astype(value_dtype).tofile(f)
+            elif custom_settings:
+                f.write(struct.pack("<fffi", rho_value, sigma_value,
+                                    eps_value, A.nnz))
+            q_vec.astype(value_dtype).tofile(f)
+            P.data.astype(value_dtype).tofile(f); P.indices.astype(np.int32).tofile(f); P.indptr.astype(np.int32).tofile(f)
+            l_vec.astype(value_dtype).tofile(f); u_vec.astype(value_dtype).tofile(f)
+            A.data.astype(value_dtype).tofile(f); A.indices.astype(np.int32).tofile(f); A.indptr.astype(np.int32).tofile(f)
         r = subprocess.run(
             [cli, tmp],
             capture_output=True,

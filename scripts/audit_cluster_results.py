@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit the two cluster result directories and summarize key variables."""
+"""Audit experiment archives and summarize validation results."""
 
 from __future__ import annotations
 

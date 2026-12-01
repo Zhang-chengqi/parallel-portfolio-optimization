@@ -17,6 +17,10 @@ option(PROFILING "Enable solver profiling" ON)
 option(PRINTING "Enable solver printing" OFF)
 option(CTRLC "Enable Ctrl-C interrupt" ON)
 
+if(CUDA_SUPPORT AND DLONG)
+    message(FATAL_ERROR "CUDA backend requires 32-bit indices; set DLONG=OFF")
+endif()
+
 # Enable CUDA before defining osqp_core.  The CUDA algebra bridge is a .c file
 # that includes cuda_runtime.h, so it needs the toolkit include directory even
 # though CMake compiles it with the host C compiler.

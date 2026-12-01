@@ -294,6 +294,9 @@ void pcg_update_preconditioner(PcgSolver* s) {
  *  On return: d_b[0:n] = solution x, d_b[n:n+m] = A*x.
  * ──────────────────────────────────────────────────────────── */
 int pcg_solve(PcgSolver* s, c_float *d_b, c_int admm_iter) {
+    // An early failure must never retain a preceding solve's success status.
+    s->converged = 0;
+    s->iterations = 0;
     c_int n = s->n, m = s->m;
 
     /* Compute RHS: d_rhs = b1 + A^T * (rho * b2) */

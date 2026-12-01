@@ -92,8 +92,10 @@ def mosek_solve(prob):
                     Pc.col[mask].astype(int).tolist(),
                     Pc.data[mask].tolist(),
                 )
+            optimize_start = time.perf_counter()
             task.optimize()
-            elapsed = time.perf_counter() - t0
+            optimize_end = time.perf_counter()
+            elapsed = optimize_end - t0
             solsta = task.getsolsta(mosek.soltype.itr)
             if solsta != mosek.solsta.optimal:
                 return {
@@ -106,6 +108,8 @@ def mosek_solve(prob):
             return {
                 "status": "optimal",
                 "time_s": elapsed,
+                "setup_s": optimize_start - t0,
+                "solve_s": optimize_end - optimize_start,
                 "x": x,
             }
     except Exception as exc:

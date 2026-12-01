@@ -1,0 +1,2 @@
+n,N,months,mosek_s,mosek_s_std,mosek_runs,mosek_warmup,mosek_obj,original_cuosqp_status,original_cuosqp_s,original_cuosqp_gap,structured_solver_status,structured_valid_runs,structured_gpu_s,structured_gpu_std,structured_gpu_runs,structured_gpu_viol,structured_gpu_gap,structured_vs_mosek_time_ratio
+1000,1,240,98.949124,37.922907,10,1,-6.9999402690e-01,max_iter,437.3587,4.915e+03,converged,10,3.292288,0.091715,10,2.287e-14,2.820e-06,0.03

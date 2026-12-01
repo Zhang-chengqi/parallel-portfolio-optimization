@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Full multi-period portfolio optimization (P) -> smoothed QP (P').
 
-Implements the constraint structure of sol_constraints.pdf:
+Implements a factor-risk variant of the five-constraint portfolio model:
   Decision variable w_i in R^N (asset i weight over N periods), n assets.
   Objective: max sum_i alpha_i . w_i - sum_m w^(m)^T Sigma w^(m)
              - sum_i a_i|w_i - v_i| - sum_{i<j} b_ij|w_i - w_j|
@@ -137,7 +137,7 @@ def _factor_decompose(Sigma, k):
 def generate_problem(n_assets, N=1, months=120, alpha=1.0, kappa_dev=0.5,
                      kappa_pair=0.15, delta=None, risk_gamma=0.1, seed=42,
                      k_factors=None, simple=False):
-    """Build the portfolio QP (P') per sol_constraints.pdf.
+    """Build the factor-risk portfolio QP (P').
 
     simple=True  -> simplified single-period version: dense Sigma on P,
                     only constraints (1)(2)(3) + two L1 slack types
@@ -149,8 +149,8 @@ def generate_problem(n_assets, N=1, months=120, alpha=1.0, kappa_dev=0.5,
     Factor-model variant: Sigma = F F' + D (k factors).  An auxiliary
     variable f_m = F' w_m is introduced per period so the quadratic
     objective risk_gamma*(w' D w + f' f) yields a *diagonal* P matrix
-    instead of a dense n*n block.  All five constraint types from
-    sol_constraints.pdf are preserved unchanged.
+    instead of a dense n*n block.  The full version includes all five
+    constraint types defined in the module documentation.
 
     Returns dict with keys P, q, A, l, u, n, m, n_assets, N, w0, mu0, r0, layout.
     """

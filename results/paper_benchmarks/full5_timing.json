@@ -1,0 +1,27 @@
+{
+  "inputs": {
+    "n_assets": 1000,
+    "N": 1,
+    "seed": 42,
+    "global_budget": [
+      0.0,
+      0.8
+    ],
+    "downside_budget": 0.000201,
+    "a5pair": 0.05
+  },
+  "repeats": 3,
+  "warmup": 1,
+  "python": "3.10.21",
+  "packages": {
+    "numpy": "1.26.4",
+    "scipy": "1.15.3",
+    "Mosek": "11.2.4"
+  },
+  "gpu": "NVIDIA GeForce RTX 4090, 535.183.01, 24564 MiB",
+  "cpu": "Intel(R) Xeon(R) Gold 6326 CPU @ 2.90GHz",
+  "binary_sha256": "1cc11f569b034d3f068b112beae731f8665a3acea360b7ea157cd930de809997",
+  "runner_sha256": "e2b9c0ceaf7ed4c8f2bae511f83ca3f8ee4beca3e00347587e5b723d0408eb69",
+  "data_sha256": "5dcfc90be069bc329bbf92988ac5c718c4b69a1eb18f54cb8bc544c953a64a28",
+  "timing_scope": "Prepared QP to returned primal vector; input construction and metric evaluation outside timing"
+}

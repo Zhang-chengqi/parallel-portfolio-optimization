@@ -3,6 +3,7 @@
 
 import torch
 import time
+import numpy as np
 
 
 class PyADMM:
@@ -11,16 +12,19 @@ class PyADMM:
         self.n = P_csc.shape[1]; self.m = A_csc.shape[0]
         coo = P_csc.tocoo()
         self.P = torch.sparse_coo_tensor(
-            torch.LongTensor([coo.row, coo.col]).to(self.device),
+            torch.as_tensor(np.stack((coo.row, coo.col)),
+                            dtype=torch.long, device=self.device),
             torch.FloatTensor(coo.data).to(self.device), coo.shape)
         At_csc = A_csc.transpose().tocsc()
         coo = A_csc.tocoo()
         self.A = torch.sparse_coo_tensor(
-            torch.LongTensor([coo.row, coo.col]).to(self.device),
+            torch.as_tensor(np.stack((coo.row, coo.col)),
+                            dtype=torch.long, device=self.device),
             torch.FloatTensor(coo.data).to(self.device), coo.shape)
         coo = At_csc.tocoo()
         self.At = torch.sparse_coo_tensor(
-            torch.LongTensor([coo.row, coo.col]).to(self.device),
+            torch.as_tensor(np.stack((coo.row, coo.col)),
+                            dtype=torch.long, device=self.device),
             torch.FloatTensor(coo.data).to(self.device), coo.shape)
         self.q = torch.tensor(q_np, dtype=torch.float32, device=self.device)
         self.l = torch.tensor(l_np, dtype=torch.float32, device=self.device)
@@ -56,12 +60,13 @@ class PyADMM:
             rhs = sigma * x - q + self._spmv(At, rho * z - y)
             x_new = self._pcg(rhs, sigma, rho)
             Ax = self._spmv(A, x_new)
-            z_prev = z
             z = torch.clamp(Ax + y / rho, l, u)
             y = y + rho * (Ax - z)
             primal_res = torch.norm(Ax - z, p=float('inf'))
-            dual_res = rho * torch.norm(self._spmv(At, z - z_prev),
-                                         p=float('inf'))
+            dual_res = torch.norm(
+                self._spmv(self.P, x_new) + q + self._spmv(At, y),
+                p=float('inf'),
+            )
             self.last_primal_res = float(primal_res.item())
             self.last_dual_res = float(dual_res.item())
             if primal_res < tol and dual_res < tol:

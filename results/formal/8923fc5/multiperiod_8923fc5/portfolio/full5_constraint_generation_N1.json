@@ -1,0 +1,379 @@
+{
+  "schema_version": 2,
+  "project_fingerprint": "7c666092fb35664d1d543157aa08b9bf2df03d0a651c95bbde945674f97137c0",
+  "config": {
+    "ns": [
+      100
+    ],
+    "periods": 1,
+    "months": 240,
+    "seed": 42,
+    "precision": "double",
+    "tau": 0.2,
+    "max_outer": 12,
+    "dykstra_iter": 20000,
+    "eps_abs": 1e-07,
+    "eps_rel": 1e-06,
+    "feas_tol": 1e-07,
+    "gate_feas_tol": 1e-07,
+    "gap_tol": 0.0001,
+    "min_outer": 2,
+    "check_interval": 1,
+    "inner_check_interval": 10,
+    "global_budget_low": 0.0,
+    "global_budget_high": 0.9,
+    "downside_budget": 0.01,
+    "a5pair": 0.05,
+    "alpha_spread": 0.0,
+    "max_rounds": 8,
+    "active_tol": 1e-05,
+    "min_included_downside": 0,
+    "row_batch_size": 32,
+    "row_plan_dir": null,
+    "timeout": 14400.0,
+    "persistent": false,
+    "graph": false,
+    "skip_mosek": false
+  },
+  "runs": [
+    {
+      "n_assets": 100,
+      "n_periods": 1,
+      "seed": 42,
+      "row_group_layout_version": 1,
+      "row_groups": {
+        "constraints_1": {
+          "start": 0,
+          "stop": 100,
+          "count": 100
+        },
+        "constraints_2": {
+          "start": 100,
+          "stop": 200,
+          "count": 100
+        },
+        "constraints_3": {
+          "start": 200,
+          "stop": 300,
+          "count": 100
+        },
+        "s_equalties": {
+          "start": 300,
+          "stop": 400,
+          "count": 100
+        },
+        "q_equalties": {
+          "start": 400,
+          "stop": 5350,
+          "count": 4950
+        },
+        "path_l1": {
+          "start": 5350,
+          "stop": 5351,
+          "count": 1
+        },
+        "pair_l1": {
+          "start": 5351,
+          "stop": 5352,
+          "count": 1
+        },
+        "downside": {
+          "start": 5352,
+          "stop": 5452,
+          "count": 100
+        },
+        "global_budget": {
+          "start": 5452,
+          "stop": 5453,
+          "count": 1
+        },
+        "nonnegative": {
+          "start": 5453,
+          "stop": 15553,
+          "count": 10100
+        }
+      },
+      "has_global_budget": true,
+      "global_budget": [
+        0.0,
+        0.9
+      ],
+      "downside_budget": 0.01,
+      "alpha_spread": 0.0,
+      "full_nh": 104,
+      "mosek_objective": -0.8499504510124808,
+      "mosek_active_1e-5": 0,
+      "success": true,
+      "rounds": [
+        {
+          "n_periods": 1,
+          "round": 0,
+          "included_downside": 0,
+          "new_rows": 0,
+          "nh_used": 4,
+          "solver_status": "converged",
+          "export_wall_s": 0.18637624202528968,
+          "solver_process_wall_s": 0.33161289599956945,
+          "obj": -0.8499504507090047,
+          "max_violation": 0.0,
+          "min_slack": 0.008999999999463496,
+          "active_1e-5": 0,
+          "near_active_1e-5": 0,
+          "inactive_1e-5": 100,
+          "violated_1e-5": 0,
+          "export_metadata": {
+            "schema_version": 1,
+            "n_variables": 10200,
+            "n_halfspaces": 4,
+            "n_assets": 100,
+            "periods": 1,
+            "precision": "float64",
+            "active_g_rows": [
+              0,
+              1,
+              102,
+              103
+            ],
+            "groups": {
+              "constraints_2": {
+                "a_row_start": 100,
+                "a_row_stop": 200,
+                "a_row_count": 100,
+                "g_rows_original": [],
+                "g_rows_exported": [],
+                "count": 0
+              },
+              "constraints_3": {
+                "a_row_start": 200,
+                "a_row_stop": 300,
+                "a_row_count": 100,
+                "g_rows_original": [],
+                "g_rows_exported": [],
+                "count": 0
+              },
+              "path_l1": {
+                "a_row_start": 5350,
+                "a_row_stop": 5351,
+                "a_row_count": 1,
+                "g_rows_original": [
+                  0
+                ],
+                "g_rows_exported": [
+                  0
+                ],
+                "count": 1
+              },
+              "pair_l1": {
+                "a_row_start": 5351,
+                "a_row_stop": 5352,
+                "a_row_count": 1,
+                "g_rows_original": [
+                  1
+                ],
+                "g_rows_exported": [
+                  1
+                ],
+                "count": 1
+              },
+              "downside": {
+                "a_row_start": 5352,
+                "a_row_stop": 5452,
+                "a_row_count": 100,
+                "g_rows_original": [],
+                "g_rows_exported": [],
+                "count": 0
+              },
+              "global_budget": {
+                "a_row_start": 5452,
+                "a_row_stop": 5453,
+                "a_row_count": 1,
+                "g_rows_original": [
+                  102,
+                  103
+                ],
+                "g_rows_exported": [
+                  2,
+                  3
+                ],
+                "count": 2
+              }
+            },
+            "row_nnz": [
+              200,
+              9900,
+              100,
+              100
+            ],
+            "a_to_g_rows": [
+              {
+                "a_row": 5350,
+                "g_row_original": 0,
+                "g_row_exported": 0
+              },
+              {
+                "a_row": 5351,
+                "g_row_original": 1,
+                "g_row_exported": 1
+              },
+              {
+                "a_row": 5452,
+                "g_row_original": 102,
+                "g_row_exported": 2
+              },
+              {
+                "a_row": 5452,
+                "g_row_original": 103,
+                "g_row_exported": 3
+              }
+            ]
+          },
+          "row_kernel_plan": {
+            "schema_version": 1,
+            "max_rows_per_batch": 32,
+            "row_count": 4,
+            "segments": [
+              {
+                "group": "constraints_2",
+                "rows_exported": [],
+                "rows_original": [],
+                "total_nnz": 0,
+                "batch_count": 0
+              },
+              {
+                "group": "constraints_3",
+                "rows_exported": [],
+                "rows_original": [],
+                "total_nnz": 0,
+                "batch_count": 0
+              },
+              {
+                "group": "path_l1",
+                "rows_exported": [
+                  0
+                ],
+                "rows_original": [
+                  0
+                ],
+                "total_nnz": 200,
+                "batch_count": 1
+              },
+              {
+                "group": "pair_l1",
+                "rows_exported": [
+                  1
+                ],
+                "rows_original": [
+                  1
+                ],
+                "total_nnz": 9900,
+                "batch_count": 1
+              },
+              {
+                "group": "downside",
+                "rows_exported": [],
+                "rows_original": [],
+                "total_nnz": 0,
+                "batch_count": 0
+              },
+              {
+                "group": "global_budget",
+                "rows_exported": [
+                  2,
+                  3
+                ],
+                "rows_original": [
+                  102,
+                  103
+                ],
+                "total_nnz": 200,
+                "batch_count": 1
+              }
+            ]
+          },
+          "row_plan_binary": null,
+          "profile": {
+            "screen_stop_reason": "converged",
+            "screen_rows": 4,
+            "screen_violated": 0,
+            "screen_active": 1,
+            "screen_near_active": 1,
+            "screen_inactive": 3,
+            "screen_tol": 1e-05
+          },
+          "profile_group_attribution": {
+            "method": "exported_row_plan_metadata_v2",
+            "buckets": [
+              {
+                "profile_key": "path_l1_s",
+                "rows_exported": [
+                  0
+                ],
+                "groups": [
+                  "path_l1"
+                ],
+                "time_s": 0.0
+              },
+              {
+                "profile_key": "pair_l1_s",
+                "rows_exported": [
+                  1
+                ],
+                "groups": [
+                  "pair_l1"
+                ],
+                "time_s": 0.0
+              },
+              {
+                "profile_key": "tail_halfspace_s",
+                "rows_exported": [
+                  2,
+                  3
+                ],
+                "groups": [
+                  "global_budget"
+                ],
+                "time_s": 0.0
+              }
+            ]
+          },
+          "screen_consistency": {
+            "checked": true,
+            "ok": true,
+            "errors": [],
+            "persistent_checked": false
+          },
+          "stop_reason": "converged"
+        }
+      ],
+      "stop_reason": "converged",
+      "active_set_history": [
+        {
+          "round_index": 0,
+          "active_before": 0,
+          "active_after": 0,
+          "new_rows": [],
+          "stop_reason": "converged"
+        }
+      ],
+      "included_downside_final": [],
+      "timings": {
+        "export_wall_s": 0.3748360259924084,
+        "mosek_reference_s": 0.6297077810158953,
+        "solver_process_wall_s": 0.33161289599956945,
+        "problem_total_wall_s": 1.4958242590073496,
+        "other_wall_s": 0.15966755599947646
+      },
+      "min_included_downside_required": 0,
+      "binding_gate_ok": true,
+      "objective": -0.8499504507090047,
+      "max_violation": 0.0,
+      "min_slack": 0.008999999999463496,
+      "violated_1e-5": 0,
+      "active_1e-5": 0,
+      "near_active_1e-5": 0,
+      "inactive_1e-5": 100,
+      "obj_gap": 3.0347613311221266e-10,
+      "accuracy_gate_ok": true
+    }
+  ]
+}

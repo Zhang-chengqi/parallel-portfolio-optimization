@@ -1,0 +1,2 @@
+n,N,months,vars,cons,nnz_A,run_status,cu_s,cu_iter,max_violation,cu_obj,mosek_obj,obj_gap,timed_out
+1000,1,240,1002000,1505503,5007000,max_iter,437.3587,20000,3.122e+03,3.4400509620e+03,-6.9999402690e-01,4.915e+03,0

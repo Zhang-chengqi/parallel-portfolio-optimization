@@ -13,7 +13,7 @@ import time
 
 def _sparse_to_torch(csc_mat, device):
     coo = csc_mat.tocoo()
-    idx = torch.LongTensor([coo.row, coo.col]).to(device)
+    idx = torch.as_tensor(np.stack((coo.row, coo.col)), dtype=torch.long, device=device)
     val = torch.FloatTensor(coo.data).to(device)
     return torch.sparse_coo_tensor(idx, val, coo.shape)
 
@@ -105,12 +105,13 @@ class ReLUQPSolver:
             x_new = self._pcg(rhs, sigma, rho)
             Ax = self._spmv(A, x_new)
 
-            z_prev = z
             z_new = torch.clamp(Ax + y / rho, l, u)
             y_new = y + rho * (Ax - z_new)
             primal_res = torch.norm(Ax - z_new, p=float('inf'))
-            dual_res = rho * torch.norm(self._spmv(At, z_new - z_prev),
-                                         p=float('inf'))
+            dual_res = torch.norm(
+                self._spmv(self.P, x_new) + q + self._spmv(At, y_new),
+                p=float('inf'),
+            )
             self.last_primal_res = float(primal_res.item())
             self.last_dual_res = float(dual_res.item())
 

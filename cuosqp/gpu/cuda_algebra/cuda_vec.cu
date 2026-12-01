@@ -209,12 +209,20 @@ static void reduce_device(const c_float *d_x,
                           int mode,
                           c_float *h_res) {
     int blocks = reduction_blocks(n);
-    c_float *d_x_aligned = (c_float*)gpu_alloc(n * sizeof(c_float));
-    copy_device_bytes(d_x_aligned, d_x, n * sizeof(c_float));
-    c_float *d_y_aligned = nullptr;
-    if (d_y) {
-        d_y_aligned = (c_float*)gpu_alloc(n * sizeof(c_float));
-        copy_device_bytes(d_y_aligned, d_y, n * sizeof(c_float));
+    // Solver-owned vectors are already aligned; only copy unaligned views.
+    const c_float *d_x_aligned = d_x;
+    const c_float *d_y_aligned = d_y;
+    c_float *d_x_copy = nullptr;
+    c_float *d_y_copy = nullptr;
+    if (!is_aligned16(d_x)) {
+        d_x_copy = (c_float*)gpu_alloc(n * sizeof(c_float));
+        copy_device_bytes(d_x_copy, d_x, n * sizeof(c_float));
+        d_x_aligned = d_x_copy;
+    }
+    if (d_y && !is_aligned16(d_y)) {
+        d_y_copy = (c_float*)gpu_alloc(n * sizeof(c_float));
+        copy_device_bytes(d_y_copy, d_y, n * sizeof(c_float));
+        d_y_aligned = d_y_copy;
     }
     c_float *d_partials = (c_float*)gpu_alloc(blocks * sizeof(c_float));
     c_float *d_out = (c_float*)gpu_alloc(sizeof(c_float));
@@ -246,8 +254,8 @@ static void reduce_device(const c_float *d_x,
     CUOSQP_CHECK(cudaGetLastError());
     CUOSQP_CHECK(cudaMemcpy(h_res, d_out, sizeof(c_float),
                             cudaMemcpyDeviceToHost));
-    gpu_free(d_x_aligned);
-    if (d_y_aligned) gpu_free(d_y_aligned);
+    if (d_x_copy) gpu_free(d_x_copy);
+    if (d_y_copy) gpu_free(d_y_copy);
     gpu_free(d_partials);
     gpu_free(d_out);
 }

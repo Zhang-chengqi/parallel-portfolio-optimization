@@ -1,9 +1,7 @@
-# Model Conformance: sol_constraints.pdf
+# 五约束模型与实现映射
 
-日期：2026-10-29
-
-本文件把原始材料中的完整 portfolio QP 与当前代码逐项对应。它不是最终
-论文正文，而是实现和测试的验收依据。
+本文将完整 portfolio QP 的目标、约束和变量布局与实现逐项对应。原模型
+完整公式也见报告，运行实例由 `portfolio/data/instance_manifest.json` 固定。
 
 ## 1. 原始目标与优化方向
 
@@ -59,8 +57,8 @@ v_i = u_i = w0 = (1/n, ..., 1/n),   i = 1, ..., n.
 ```
 
 代码在问题字典中写入 `reference_policy="common_v_u"`，并分别返回 `w0`、
-`v` 和 `u_ref`。报告不能把当前实现描述成已支持任意不同的 `v_i != u_i`；
-若未来需要该扩展，应新增独立的 `z_plus/z_minus` 分解并同步修改 GPU
+`v` 和 `u_ref`。当前配置共享 `v_i=u_i`；扩展到独立参考组合时，需要新增
+独立的 `z_plus/z_minus` 分解并同步修改 GPU
 equality projection、binary schema 和全部 conformance tests。
 
 题面也没有规定 `A_i` 的构造。主实验采用：
@@ -69,8 +67,7 @@ equality projection、binary schema 和全部 conformance tests。
 A_i = max(var(r_i), 1e-12) I_N.
 ```
 
-这是正半定对角选择，不是从原题推导出的唯一风险模型。敏感性实验另加
-非对角正定矩阵；报告必须同时说明该选择。
+该正半定对角矩阵是主实验的风险配置；敏感性实验另外使用非对角正定矩阵。
 
 ## 2. 约束 (1)
 
@@ -93,7 +90,7 @@ elementwise box bounds。
 风险：
 
 - 导出器合并边界后，Python `A` 与 CUDA box bounds 必须保持语义一致；
-- 合并优化不能改变违反检查。
+- 合并前后按原始约束检查违反量。
 
 ## 3. 约束 (2)
 
@@ -101,13 +98,13 @@ elementwise box bounds。
 a_i^(2) <= sum_{m=1}^N w_i(m) <= b_i^(2),  i in {1,...,n}.
 ```
 
-当前实现为每个资产建立 cumulative weight bound，而不是全局
-`sum_i sum_m w_i(m)=1`。
+当前实现为每个资产建立 cumulative weight bound；全局权重预算由独立
+参数配置。
 
 验收：
 
 - 每个行的非零列为该资产在所有 period 的权重；
-- 不把标准 Markowitz 全局预算混入原始模型。
+- 累计权重界与附加全局预算分别建模。
 
 ## 4. 约束 (3)
 
@@ -120,7 +117,7 @@ i in {1,...,n}.
 
 验收：
 
-- 不把 `alpha_i` 定义成 `alpha*r_i`；
+- 目标奖励系数采用独立的 `alpha_i`；
 - 约束 (3) 的 `r_i` 只用于 return-contribution bounds。
 
 ## 5. 约束 (4)
@@ -154,7 +151,7 @@ sum_{i<j} a_ij |w_i(m)-w_j(m)| <= T_2(m)
 验收：
 
 - 目标值、可行性检查都必须在原始 w 上恢复；
-- 辅助变量不能只满足自身分解而违反原始 L1 约束。
+- 辅助变量的分解等式与原始 L1 约束同时纳入可行性检查。
 
 ## 6. 约束 (5)
 
@@ -216,8 +213,8 @@ s_plus, s_minus, q_plus, q_minus >= 0.
 
 由于目标中两类 L1 系数均非负，固定 `w` 时最小化 `s_plus+s_minus` 或
 `q_plus+q_minus` 会恢复精确绝对值。由于当前实例取 `v=u=w0`，同一组
-`s_plus/s_minus` 同时用于目标 L1、约束 (4a) 和约束 (5)；这不是任取
-`v_i != u_i` 时的通用布局。
+`s_plus/s_minus` 同时用于目标 L1、约束 (4a) 和约束 (5)，与共享参考组合
+`v_i=u_i` 的配置一致。
 
 返回字典中的行组顺序固定为：
 
@@ -241,7 +238,7 @@ s_plus, s_minus, q_plus, q_minus >= 0.
 - (5) 非均匀系数和 pair 方向：`tests/test_model_conformance.py`
 - 公共参考点策略：`test_instance_protocol_records_common_reference_for_v_and_u`
 
-## 9. 模型验收结论
+## 9. 模型与数值检查
 
 当前代码已经覆盖原题五类约束，并新增强了：
 
@@ -253,9 +250,7 @@ s_plus, s_minus, q_plus, q_minus >= 0.
   `original_objective` 的一致性；
 - 非均匀 `a5_i` / `a5_ij` 已覆盖结构化 downside slack 的一致性。
 
-仍需在后续阶段处理：
-
-1. 对非标量 `alpha_i` 增加 MOSEK reference end-to-end 测试；
-2. 非均匀 pair 系数的 GPU implicit row 目前仍不支持；
-3. 非均匀 `a4pair` 的 row plan/profile 需要专门 conformance case；
-4. 若研究扩展到 `v_i != u_i`，必须新增独立约束偏差变量及 GPU projection。
+正式 GPU 实验使用 manifest 固定的系数与参考组合；binding 实例额外改变
+资产奖励，检验确实需要增补 downside 行的情形。更广的非均匀系数 GPU
+row plan 和独立参考组合 `v_i != u_i` 属于后续扩展，按各自配置补充数值
+核验。当前方法及数学范围见 [架构说明](architecture.md)。

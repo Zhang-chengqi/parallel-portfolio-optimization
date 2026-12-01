@@ -205,6 +205,7 @@ def export_problem(
     nonneg_start = int(prob["layout"]["s_plus"])
     nonneg_count = nv - nonneg_start
     first_nonneg = A.shape[0] - nonneg_count
+    row_groups = full5_row_groups(prob)
 
     box_lower = np.full(nv, -1.0e10, dtype=float)
     box_upper = np.full(nv, 1.0e10, dtype=float)
@@ -236,8 +237,9 @@ def export_problem(
         row.eliminate_zeros()
         lo = float(l[i])
         hi = float(u[i])
-        if abs(lo - hi) <= 1e-10:
-            # Decomposition equalities are projected exactly in CUDA.
+        if row_groups.s_equalties.start <= i < row_groups.q_equalties.stop:
+            # Only the known decomposition equalities have a separate CUDA
+            # projection. Ordinary equalities must remain as bounds/halfspaces.
             continue
         if row.nnz == 1:
             col = int(row.indices[0])
@@ -307,7 +309,6 @@ def export_problem(
         f.write(box_upper.astype(dtype).tobytes())
 
     if metadata_out is not None:
-        row_groups = full5_row_groups(prob)
         group_map = {
             "constraints_2": row_groups.constraints_2,
             "constraints_3": row_groups.constraints_3,

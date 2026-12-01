@@ -4,3 +4,8 @@
 *.ps1 text eol=crlf
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# Preserve published evidence byte-for-byte so its SHA-256 survives Git clones.
+/results/formal/** -text
+/results/paper_benchmarks/*.csv -text
+/results/seven_benchmarks/** -text

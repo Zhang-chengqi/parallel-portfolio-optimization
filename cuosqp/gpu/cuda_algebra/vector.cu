@@ -310,7 +310,7 @@ void OSQPVectorf_set_scalar_if_gt(OSQPVectorf *x, const OSQPVectorf *z,
 }
 
 /* ════════════════════════════════════════════════════════════
- *  Permutations (not used by core OSQP but part of API)
+ *  Permutation API helpers
  * ════════════════════════════════════════════════════════════ */
 
 void OSQPVectorf_permute(OSQPVectorf *x, const OSQPVectorf *b, const OSQPVectori *p) {

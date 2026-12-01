@@ -13,9 +13,13 @@ This project includes software developed by the OSQP project
 - cuosqp/osqp/solver/qdldl/ bundles QDLDL (https://github.com/osqp/qdldl),
   Apache License 2.0; see the LICENSE files in that directory.
 
-The following parts are original works of this project: the GPU acceleration
-core and CUDA algebra backend (cuosqp/gpu/), the benchmarks, and the entire
-portfolio/ module. The solver is an independent reimplementation following
-"GPU-accelerated ADMM for Large-scale Quadratic Programming" (Schubiger,
+- The Portfolio and Random QP generators in portfolio/benchmarks/paper_bench.py
+  and the Control, Equality, Huber, Lasso and SVM generators in
+  portfolio/benchmarks/benchmark_problems.py adapt the QP construction from
+  https://github.com/osqp/osqp_benchmarks, revision 5c79e870 (Apache License 2.0).
+
+The GPU acceleration core and CUDA algebra backend (cuosqp/gpu/) are
+original works of this project. The solver is an independent reimplementation following
+"GPU acceleration of ADMM for large-scale quadratic programming" (Schubiger,
 Banjac & Lygeros, JPDC 2020), with improvements over the reference
 implementation at osqp/cuosqp as listed in cuosqp/NOTICE.

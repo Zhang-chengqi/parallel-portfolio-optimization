@@ -1,0 +1,15 @@
+{
+  "python": "3.10.21",
+  "kernel": "5.15.0-139-generic",
+  "gpu": "NVIDIA GeForce RTX 4090, 535.183.01, 24564 MiB",
+  "mosek": "11.2.4",
+  "seed": 42,
+  "repeats": 3,
+  "gpu_tolerances": {
+    "GPU": 0.001,
+    "GPU64": 1e-06
+  },
+  "sampling_sleep_s": 0.005,
+  "runner_sha256": "0f86f61a0e2eb06f6fb4d2dadce8db0ca458fbc38da4dd1cff5ce3c0c4e9107f",
+  "reference_adapter_sha256": "a82d2a29a8bfb2ab859d5cc9319470a010ee8b7bf82aadb54a3bb9d778ffdace"
+}

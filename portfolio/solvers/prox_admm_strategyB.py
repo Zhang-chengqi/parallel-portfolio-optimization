@@ -1,5 +1,5 @@
 ﻿#!/usr/bin/env python3
-"""Strategy B: Proximal ADMM with ALL constraints from sol_constraints.pdf.
+"""Strategy B: proximal ADMM with the five portfolio constraint types.
 
 Extends Strategy A by adding hard constraints (4a)(4b)(5) as projection
 operators in the z-update.  Key simplification: since v = u = w0, the
@@ -56,6 +56,10 @@ def slope_prox_with_constraint(z, lam, T2):
     If the SLOPE prox already satisfies sum|w_i-w_j| <= T2, use it;
     otherwise binary-search for a larger lambda that enforces the constraint.
     """
+    if T2 < 0:
+        raise ValueError("pairwise L1 budget must be nonnegative")
+    if T2 == 0:
+        return np.full_like(z, np.mean(z), dtype=float)
     w_sl = slope_prox(z, lam)
     if T2 >= INF:
         return w_sl
@@ -63,14 +67,19 @@ def slope_prox_with_constraint(z, lam, T2):
     if pair_l1 <= T2:
         return w_sl
     # Binary search for lambda > lam
-    lo, hi = lam, lam * 1000.0 + 10.0
-    for _ in range(10):
+    lo, hi = lam, max(lam + 1.0, float(np.ptp(z)))
+    while pair_l1_norm_fast(slope_prox(z, hi)) > T2:
+        hi *= 2.0
+    for _ in range(60):
         mid = (lo + hi) / 2
         w_test = slope_prox(z, mid)
         s = pair_l1_norm_fast(w_test)
         if s > T2: lo = mid
         else: hi = mid
-    return slope_prox(z, (lo + hi) / 2)
+        if hi - lo <= 1e-12 * max(1.0, hi):
+            break
+    # The upper endpoint is feasible; the midpoint can exceed the budget.
+    return slope_prox(z, hi)
 
 
 def combined_prox_b(z, v, kappa_dev, kappa_pair, rho, T1, T2, max_dykstra=5):
@@ -269,7 +278,7 @@ def prox_admm_solve_b(prob, rho=10.0, sigma=1.0, alpha_relax=1.0,
     z = np.zeros(nz)
     y = np.zeros(nz)
     t0 = time.perf_counter()
-    primal_res = INF
+    primal_res = dual_res = INF
     for it in range(max_iter):
         x_prev = x.copy()
         rhs = np.zeros(nv)
@@ -291,31 +300,34 @@ def prox_admm_solve_b(prob, rho=10.0, sigma=1.0, alpha_relax=1.0,
         y[n:] += rho * (Mx[n:] - z_new[n:])
         z = z_new
         primal_res = np.linalg.norm(Mx - z, np.inf)
+        stationarity = P_diag * x + q + A.T @ y[n:]
+        stationarity[off_w:off_w + n] += y[:n]
+        dual_res = np.linalg.norm(stationarity, np.inf)
         if verbose and (it % 1000 == 0 or it < 5):
             print(f"  iter {it}: primal_res={primal_res:.2e}", flush=True)
-        if primal_res < tol and it > 10:
+        if primal_res < tol and dual_res < tol and it > 10:
             break
     elapsed = time.perf_counter() - t0
     w = x[off_w:off_w + n]
     obj_quad = 0.5 * np.dot(P_diag * x, x) + np.dot(q, x)
     obj_l1_dev = kappa_dev * np.sum(np.abs(w - v))
-    obj_l1_pair = kappa_pair * np.sum(np.abs(
-        w[:, None] - w[None, :])) / 2.0 if kappa_pair > 0 else 0.0
+    obj_l1_pair = kappa_pair * pair_l1_norm_fast(w) if kappa_pair > 0 else 0.0
     obj = obj_quad + obj_l1_dev + obj_l1_pair
     Ax_orig = A_orig @ x
     viol = float(np.sum(np.maximum(0, Ax_orig - u_orig)) +
                  np.sum(np.maximum(0, l_orig - Ax_orig)))
     # Check L1-ball constraint violations
     l1_dev = np.sum(np.abs(w - prob.get("u_ref", v)))
-    l1_pair = np.sum(np.abs(w[:, None] - w[None, :])) / 2.0 if kappa_pair > 0 else 0.0
+    l1_pair = pair_l1_norm_fast(w) if kappa_pair > 0 or T2 < INF else 0.0
     viol_4a = max(0, l1_dev - T1) if T1 < INF else 0
     viol_4b = max(0, l1_pair - T2) if T2 < INF else 0
     return {
-        "status": "solved" if primal_res < tol else "max_iter",
+        "status": "solved" if primal_res < tol and dual_res < tol else "max_iter",
         "iter": it + 1, "time_s": elapsed,
         "x": x, "w": w, "obj": obj, "viol": viol,
         "viol_4a": viol_4a, "viol_4b": viol_4b,
         "primal_res": primal_res,
+        "dual_res": dual_res,
     }
 
 

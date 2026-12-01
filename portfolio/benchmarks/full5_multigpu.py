@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run full5 paired timing across GPUs by sharding independent seeds.
+"""Run full5 paired timing across GPUs by sharding requested seeds.
 
 This is experiment-level parallelism: each GPU owns a disjoint subset of
 problem instances.  It does not pretend that the current single-instance

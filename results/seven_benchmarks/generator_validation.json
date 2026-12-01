@@ -1,0 +1,190 @@
+{
+  "revision": "5c79e870c4bd697383f66f5dff26aea29dc1ebfa",
+  "validation": "QP construction unchanged; skip CVXPY object creation only",
+  "numpy": "1.26.4",
+  "scipy": "1.15.3",
+  "records": [
+    {
+      "family": "Control",
+      "size": 4,
+      "seed": 1,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "84ae940e3adca1b63a13e3f4ceb7d22090779e45e14a0d8cf6c941fe94443b9a"
+    },
+    {
+      "family": "Control",
+      "size": 4,
+      "seed": 2,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "84ae940e3adca1b63a13e3f4ceb7d22090779e45e14a0d8cf6c941fe94443b9a"
+    },
+    {
+      "family": "Equality",
+      "size": 4,
+      "seed": 1,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "4863f8622949de3061de4bac907818a0824d974af2b125eb2bee8fd11873f82b"
+    },
+    {
+      "family": "Equality",
+      "size": 4,
+      "seed": 2,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "4863f8622949de3061de4bac907818a0824d974af2b125eb2bee8fd11873f82b"
+    },
+    {
+      "family": "Huber",
+      "size": 4,
+      "seed": 1,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "9c0a9476ccb05b04137f95163b93d36ba5a448de6d1ff37a8b7da60ae5909e44"
+    },
+    {
+      "family": "Huber",
+      "size": 4,
+      "seed": 2,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "9c0a9476ccb05b04137f95163b93d36ba5a448de6d1ff37a8b7da60ae5909e44"
+    },
+    {
+      "family": "Lasso",
+      "size": 4,
+      "seed": 1,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "ef572dddd4b6535863fb88204f9ddc43e2379b7defdbc2621ec069dfb1fafa02"
+    },
+    {
+      "family": "Lasso",
+      "size": 4,
+      "seed": 2,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "ef572dddd4b6535863fb88204f9ddc43e2379b7defdbc2621ec069dfb1fafa02"
+    },
+    {
+      "family": "Portfolio",
+      "size": 4,
+      "seed": 1,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "e63ac2293fb10f173e98a9364382ea336f3e105fab2262b81051296be94bf2ed"
+    },
+    {
+      "family": "Portfolio",
+      "size": 4,
+      "seed": 2,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "e63ac2293fb10f173e98a9364382ea336f3e105fab2262b81051296be94bf2ed"
+    },
+    {
+      "family": "Random",
+      "size": 4,
+      "seed": 1,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "b27913baa71a893f9c88ed546e44b6f9fb71778b78e2c1333f1ed1c483108ad9"
+    },
+    {
+      "family": "Random",
+      "size": 4,
+      "seed": 2,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "b27913baa71a893f9c88ed546e44b6f9fb71778b78e2c1333f1ed1c483108ad9"
+    },
+    {
+      "family": "SVM",
+      "size": 4,
+      "seed": 1,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "f68159af6db5440ff4867869d1757acf9206e524ab05bdb5437ec7cb0f2ce819"
+    },
+    {
+      "family": "SVM",
+      "size": 4,
+      "seed": 2,
+      "max_absolute_error": {
+        "P": 0.0,
+        "A": 0.0,
+        "q": 0.0,
+        "l": 0.0,
+        "u": 0.0
+      },
+      "upstream_sha256": "f68159af6db5440ff4867869d1757acf9206e524ab05bdb5437ec7cb0f2ce819"
+    }
+  ]
+}

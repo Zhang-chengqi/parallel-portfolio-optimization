@@ -1,0 +1,44 @@
+{
+  "generator_revision": "5c79e870c4bd697383f66f5dff26aea29dc1ebfa",
+  "python": "3.10.21",
+  "numpy": "1.26.4",
+  "scipy": "1.15.3",
+  "binary_sha256": {
+    "gpu": "99da3608b31804366d4378d8465d400658506e6c4e1e542ff2bf61d9b362909f",
+    "cpu": "f0186145616457ea182b70541ad84075ba08e531b78cccb929f75cfef74424fd",
+    "double": "8e0f8bdd60777d0eed5a693351596c36ef03281147d65a8c2d0e2881a6f88ea5"
+  },
+  "runner_sha256": "42327e8a2beafb887dceaf6c6faf3285f20156b1dfcd1589f0d4bf37b26abc26",
+  "cpu": "x86_64",
+  "sizes": {
+    "Portfolio": [
+      15,
+      40,
+      107,
+      208,
+      402
+    ],
+    "Random": [
+      70,
+      187,
+      503,
+      972,
+      1877
+    ]
+  },
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "cpu_name": "Intel(R) Xeon(R) Gold 6326 CPU @ 2.90GHz",
+  "gpu": "NVIDIA GeForce RTX 4090, 535.183.01",
+  "iteration_cap": "4000"
+}

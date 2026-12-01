@@ -1,0 +1,4 @@
+n,N,months,vars,cons,halfspaces,run_status,solver_status,time_mean_s,time_std_s,runs,valid_runs,max_violation,obj,mosek_obj,obj_gap,outer,primal_res,dual_res,feas_res,dykstra_iters,feas_tol
+5,3,240,105,181,41,completed,converged,0.430219,0.000000,1,1,1.907e-06,-3.2956746711e+00,-3.2956718253e+00,8.635e-07,4,2.650e-07,4.442e-12,1.907e-06,70,1.000e-05
+10,3,240,360,581,76,completed,converged,0.447440,0.000000,1,1,1.682e-06,-3.2973916409e+00,-3.2973891251e+00,7.630e-07,4,3.684e-07,3.029e-12,1.682e-06,80,1.000e-05
+20,3,240,1320,2056,146,completed,converged,0.573447,0.000000,1,1,8.192e-06,-3.2987596793e+00,-3.2987474093e+00,3.720e-06,4,1.937e-07,7.871e-12,8.192e-06,90,1.000e-05
