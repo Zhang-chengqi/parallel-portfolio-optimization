@@ -9,8 +9,7 @@
 GPU 两次相对 MOSEK 的目标偏差分别为 1.62e-6 和 1.60e-6。[首次记录](../results/paper_benchmarks/accuracy.csv) · [复跑记录](../results/paper_benchmarks/accuracy_repeat.csv)
 
 下文五约束实验的提交为 `8923fc50bcb301873cb147c530ac687d1eb40ccc`，
-相应记录随项目提供于 `results/formal/8923fc5/`。实验设计和完整表格见
-[报告](../report/report.pdf)。
+相应记录随项目提供于 [正式实验数据](../results/formal/8923fc5/)。
 
 ## 百万变量主实例
 
@@ -28,7 +27,7 @@ MOSEK 时间包括 Python Task 模型构建，结构化方法表中为 solver-pr
 
 同一百万变量主实例另用交付代码重算 MOSEK 参考解并完成十次结构化复跑。十次均收敛，进程用时均值 1.696006 秒，标准差 0.018866 秒。新旧记录的求解目标均为 −0.69999600086，参考目标为 −0.69999402690。[十次复跑摘要](../results/paper_benchmarks/main_repeat.csv)
 
-上述目标由完整向量的辅助变量计算，并去掉数值正则项，记为报告中的 `f_0`。直接代入持仓计算的目标记为 `f_hold`，计算器 `portfolio.methods.portfolio_metrics` 同时重算五类原始约束。它按实际持仓计算绝对值和负部，可以检查辅助变量尚未满足分解关系的迭代点。
+上述目标由完整向量的辅助变量计算，并去掉数值正则项，记为 `f_0`。直接代入持仓计算的目标记为 `f_hold`，计算器 `portfolio.methods.portfolio_metrics` 同时重算五类原始约束。它按实际持仓计算绝对值和负部，可以检查辅助变量尚未满足分解关系的迭代点。
 
 ## 统一计时与原始持仓核验
 

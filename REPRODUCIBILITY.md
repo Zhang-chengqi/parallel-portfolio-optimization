@@ -1,7 +1,7 @@
 # 复现指南
 
-本目录包含独立源码、固定输入、公开结果摘要、全部报告图与最终 PDF。
-源码构建、实验执行和报告绘图均使用目录内提供的输入。
+本目录包含独立源码、固定输入、公开结果摘要及绘图脚本。
+源码构建、实验执行和结果绘图均使用目录内提供的输入。
 
 ## 环境
 
@@ -84,7 +84,7 @@ JSON 去掉执行命令、机器环境和本机路径，保留实验数值。其
 校验和见 `source_manifest.json`。完整运行状态和构建日志由新运行生成；
 `verify_run.py` 对这些运行归档执行完整 provenance 检查。
 
-## 离线核验报告
+## 离线结果核验
 
 七类基准各含十五个规模、十个独立种子，使用单线程 CPU QDLDL 与 GPU PCG。
 逐实例计时、输入指纹、生成器校验和文献图 2、图 3 的近似坐标保存在
@@ -95,9 +95,14 @@ JSON 去掉执行命令、机器环境和本机路径，保留实验数值。其
 使用 Python 核对已有结果：
 
 ```bash
-python scripts/formal_report_values.py \
-  --comparison results/formal/8923fc5/main_8923fc5/portfolio/full5_comparison.csv --check
 python -m pytest tests/test_release_results.py tests/test_seven_benchmark_results.py -q
 ```
 
-绘图与 LaTeX 编译说明见 [report/README.md](report/README.md)。
+在项目根目录重画已归档的结果，输出保存到 `temp_file/plots/`。
+
+```bash
+python scripts/plot_paper_benchmarks.py --report temp_file/plots
+python scripts/plot_seven_benchmarks.py --report temp_file/plots
+```
+
+脚本输出 PDF/SVG 图和配套数值表，完整输入与来源见各实验数据目录的说明。

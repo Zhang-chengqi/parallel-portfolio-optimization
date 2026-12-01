@@ -8,17 +8,21 @@ import numpy as np
 from portfolio.solvers.full5_problem import build_full5, max_violation
 from portfolio.methods.portfolio_metrics import holdings_metrics
 from scripts.formal_report_values import (
-    expected_formal_macros, load_comparison_rows, parse_formal_macros,
+    expected_formal_macros, load_comparison_rows, main as formal_values_main, parse_formal_macros,
     validate_formal_macros,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_paper_values_match_published_main_comparison():
+def test_paper_values_match_published_main_comparison(tmp_path):
     comparison = ROOT / 'results/formal/8923fc5/main_8923fc5/portfolio/full5_comparison.csv'
     expected = expected_formal_macros(load_comparison_rows(comparison))
-    actual = parse_formal_macros((ROOT / 'report/formal_values.tex').read_text(encoding='utf-8'))
+    output = tmp_path / 'formal_values.tex'
+    arguments = ['--comparison', str(comparison), '--macros-out', str(output)]
+    assert formal_values_main(arguments) == 0
+    assert formal_values_main([*arguments, '--check']) == 0
+    actual = parse_formal_macros(output.read_text(encoding='utf-8'))
     assert validate_formal_macros(actual, expected) == []
 
 

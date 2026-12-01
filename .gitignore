@@ -26,7 +26,7 @@ temp_file/
 *.bin
 *.sol
 
-# LaTeX intermediates; the final report and figures are intentionally included.
+# LaTeX compilation intermediates.
 *.aux
 *.log
 *.out
@@ -34,3 +34,6 @@ temp_file/
 *.synctex.gz
 *.fdb_latexmk
 *.fls
+
+# The project report is maintained locally.
+/report/

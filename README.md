@@ -39,9 +39,9 @@ launch/replay 提交调用降至 **60**，即原来的 **1/4040**；图内仍执
 分别加入 8/20 和 24/60 条 downside 行后，完整扫描的违反行数归零。
 
 这些倍数描述调用数量。MOSEK、原始与改进方法的时间、重复次数、计时范围
-及未来工作见 [结果说明](docs/results.md) 和 [完整报告](report/report.pdf)。
+及未来工作见 [结果说明](docs/results.md)。
 
-![执行调用数量对比](report/figures/fig_launch_count.svg)
+![执行调用数量对比](docs/figures/fig_launch_count.svg)
 
 ## 开始使用
 
@@ -74,7 +74,6 @@ python scripts/verify_run.py "$DYAN_RUN_ROOT/conformance"
 | [cuosqp/](cuosqp/) | C/CUDA 求解器、CPU 参考后端及构建配置 |
 | [portfolio/](portfolio/) | 五约束建模、结构化方法与实验入口 |
 | [scripts/](scripts/) | 构建、实验编排、结果验证及报告绘图 |
-| [report/](report/) | 结题报告、LaTeX 源码与引用图表 |
 | [results/formal/8923fc5/](results/formal/8923fc5/) | 正式实验的 CSV 和公开 JSON 摘要 |
 | [results/seven_benchmarks/](results/seven_benchmarks/) | 七类标准问题的完整基准、原图读数与来源校验 |
 | [results/paper_benchmarks/](results/paper_benchmarks/) | 投资组合应用、精度、持仓和资源测量 |
@@ -84,20 +83,17 @@ python scripts/verify_run.py "$DYAN_RUN_ROOT/conformance"
 方式见 [数据说明](portfolio/data/README.md)。[模型映射](docs/model_conformance.md)
 解释各类约束，[架构说明](docs/architecture.md) 说明代码与方法的对应关系。
 
-## 检查与报告
+## 结果检查
 
 ```bash
 python -m pip install -e ".[dev,data]"
 python -m pytest -q
-python scripts/formal_report_values.py \
-  --comparison results/formal/8923fc5/main_8923fc5/portfolio/full5_comparison.csv --check
 ```
 
-报告 PDF 和图已随项目提供；重新生成的命令见 [report/README.md](report/README.md)。
-五约束主实例的既有数值对应历史实验提交 `8923fc5`。论文基准与内存实测使用本次随附的实验入口，版本范围见
+五类约束主实例的既有数值对应历史实验提交 `8923fc5`。论文基准与内存实测使用本次随附的实验入口，版本范围见
 [复现指南](REPRODUCIBILITY.md)。
 
-独立构建、核心回归和报告重建的验收范围见 [交付验证](docs/RELEASE.md)。
+独立构建与核心回归的验收范围见 [交付验证](docs/RELEASE.md)。
 
 ## 许可与引用
 
